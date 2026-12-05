@@ -44,6 +44,8 @@ jobs:
           fi
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
