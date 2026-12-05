@@ -22,7 +22,7 @@ export async function IntegrationManagement({org,feedback}:{org:string;feedback?
           {provider.secretFields.map(field=><label key={field} className="block text-sm">{field.replaceAll('_',' ')}<input required type="password" name={field} maxLength={8000} autoComplete="new-password" className="block w-full rounded border p-2"/></label>)}
           <button className="rounded bg-brand-green px-4 py-2 text-white">Guardar conexión</button>
         </form>
-        {row&&['whatsapp','facebook','instagram','make'].includes(provider.key)&&<form action={mutateIntegration} className="mt-3"><input type="hidden" name="org" value={org}/><input type="hidden" name="provider" value={provider.key}/><input type="hidden" name="operation" value="verify"/><button className="rounded border px-3 py-2">Verificar conexión</button></form>}
+        {row&&['whatsapp','facebook','instagram','make','google','n8n'].includes(provider.key)&&<form action={mutateIntegration} className="mt-3"><input type="hidden" name="org" value={org}/><input type="hidden" name="provider" value={provider.key}/><input type="hidden" name="operation" value="verify"/><button className="rounded border px-3 py-2">Verificar conexión</button></form>}
         {row&&<form action={mutateIntegration} className="mt-3"><input type="hidden" name="org" value={org}/><input type="hidden" name="provider" value={provider.key}/><input type="hidden" name="operation" value="disconnect"/><button className="rounded border px-3 py-2">Eliminar conexión local</button></form>}
       </details>;
     })}</div>}
