@@ -1,32 +1,116 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createOrganization, saveBusinessProfile } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
+type Params = { org?: string; saved?: string; error?: string };
+const errors: Record<string,string> = {
+  organization: 'No se pudo crear la empresa. Comprueba si ya tienes una organización como propietario.',
+  forbidden: 'No tienes permisos para esta acción.',
+  save: 'No fue posible guardar el perfil.',
+  website: 'El sitio web debe comenzar con http o https.',
+  'invalid-name': 'El nombre debe contener entre 2 y 120 caracteres.',
+  'invalid-org': 'Organización no válida.',
+};
+
+export default async function WorkspacePage({ searchParams }: { searchParams: Promise<Params> }) {
   const supabase = await createSupabaseServerClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) redirect('/login');
-  const { data: memberships, error } = await supabase.from('organization_members').select('organization_id, role').eq('user_id', user.id).order('organization_id');
-  if (error) return <main className="p-8">No fue posible consultar tus espacios.</main>;
-  if (!memberships?.length) return <main className="p-8">Tu cuenta no tiene un espacio asignado.</main>;
-  const requested = (await searchParams).org;
-  const membership = requested ? memberships.find(m => m.organization_id === requested) : memberships[0];
-  if (!membership) return <main className="p-8">No tienes acceso a este espacio. <a href="/workspace">Volver</a></main>;
-  const orgId = membership.organization_id;
-  const [org, profile, catalog, entitlements] = await Promise.all([
-    supabase.from('organizations').select('id,name,plan_code,billing_status').eq('id', orgId).single(),
-    supabase.from('business_profiles').select('business_name,industry,description').eq('organization_id', orgId).maybeSingle(),
-    supabase.from('agent_catalog').select('id,name,module,description,tier').eq('active', true).order('module').order('name'),
-    supabase.from('organization_agent_entitlements').select('agent_id,starts_at,expires_at').eq('organization_id', orgId)
+  const params = await searchParams;
+  const { data: memberships, error: membershipError } = await supabase
+    .from('organization_members').select('organization_id,role').eq('user_id',user.id).order('organization_id');
+  if (membershipError) return <main className="p-8">Error al consultar membresías. Revisa la configuración Supabase.</main>;
+  const errorMessage = params.error ? errors[params.error] ?? 'Operación no completada.' : null;
+  if (!memberships?.length) return <main className="mx-auto max-w-2xl space-y-6 p-8">
+    <h1 className="text-3xl font-bold">Crea tu empresa · Agentes Tropi SaaS</h1>
+    <p>Tu cuenta todavía no tiene una organización. Los datos estarán aislados de otras empresas.</p>
+    {errorMessage && <p role="alert" className="rounded bg-amber-50 p-3 text-amber-900">{errorMessage}</p>}
+    <form action={createOrganization} className="card space-y-4 p-6">
+      <label className="block font-semibold">Nombre comercial
+        <input name="name" minLength={2} maxLength={120} required className="mt-2 w-full rounded border p-3" />
+      </label>
+      <button className="rounded bg-brand-green px-4 py-3 text-white">Crear espacio empresarial</button>
+    </form>
+  </main>;
+
+  const { data: organizations, error: orgError } = await supabase.from('organizations')
+    .select('id,name,status,timezone').in('id',memberships.map(m=>m.organization_id)).order('name');
+  if (orgError || !organizations?.length) return <main className="p-8">No se pudieron cargar las organizaciones.</main>;
+  const selectedId = params.org ?? organizations[0].id;
+  const membership = memberships.find(m=>m.organization_id===selectedId);
+  const organization = organizations.find(o=>o.id===selectedId);
+  if (!membership || !organization) return <main className="p-8">No tienes acceso a esta organización. <Link href="/workspace">Volver</Link></main>;
+  const editable = ['owner','admin'].includes(membership.role);
+  const [profile,catalog,entitlements,runs,usage] = await Promise.all([
+    supabase.from('business_profiles').select('business_name,industry,description,website_url').eq('organization_id',selectedId).maybeSingle(),
+    supabase.from('agent_catalog').select('key,name,module,description,tier,status,external_code').not('external_code','is',null).order('sort_order'),
+    supabase.from('organization_agent_entitlements').select('agent_key,starts_at,expires_at').eq('organization_id',selectedId),
+    supabase.from('agent_runs').select('id,status,created_at').eq('organization_id',selectedId).order('created_at',{ascending:false}).limit(5),
+    supabase.from('usage_events').select('id,metric,quantity,unit,occurred_at').eq('organization_id',selectedId).order('occurred_at',{ascending:false}).limit(5),
   ]);
-  if (org.error || profile.error || catalog.error || entitlements.error || !org.data) return <main className="p-8">No fue posible cargar el espacio.</main>;
-  const now = Date.now();
-  const enabled = new Set((entitlements.data ?? []).filter(e => Date.parse(e.starts_at) <= now && (!e.expires_at || Date.parse(e.expires_at) > now)).map(e => e.agent_id));
-  return <main className="mx-auto max-w-7xl space-y-6 p-6">
-    <header className="rounded-2xl bg-brand-green p-6 text-white"><p>Agentes Tropi SaaS · {membership.role}</p><h1 className="text-3xl font-bold">{org.data.name}</h1><p>Plan: {org.data.plan_code} · {org.data.billing_status}</p></header>
-    <nav className="flex flex-wrap gap-3">{memberships.map(m => <a key={m.organization_id} className="rounded border px-3 py-2" href={'/workspace?org='+m.organization_id}>{m.organization_id === orgId ? 'Espacio actual' : 'Cambiar espacio: '+m.organization_id.slice(0,8)}</a>)}</nav>
-    <section className="card p-5"><h2 className="font-bold">Perfil empresarial</h2><p>{profile.data?.business_name ?? 'Sin perfil'}</p><p>{profile.data?.industry}</p><p>{profile.data?.description}</p></section>
-    <section><h2 className="mb-3 text-xl font-bold">Catálogo de agentes</h2><p className="mb-4 text-sm">El motor de ejecución aún no está habilitado.</p><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{(catalog.data ?? []).map(agent => <article key={agent.id} className="card p-5"><p className="text-xs">{agent.module} · {agent.tier === 'included' ? 'Incluido' : 'Premium'}</p><h3 className="font-bold">{agent.name}</h3><p className="text-sm">{agent.description}</p><p className="mt-3 font-semibold">{enabled.has(agent.id) ? 'Acceso concedido' : 'Sin acceso'}</p></article>)}</div></section>
+  if (profile.error || catalog.error || entitlements.error || runs.error || usage.error)
+    return <main className="p-8">No se pudieron cargar los datos empresariales. Comprueba las migraciones y políticas RLS.</main>;
+  const now=Date.now();
+  const permitted=new Set((entitlements.data??[])
+    .filter(e=>Date.parse(e.starts_at)<=now && (!e.expires_at||Date.parse(e.expires_at)>now))
+    .map(e=>e.agent_key));
+  const agents=catalog.data??[];
+  return <main className="mx-auto max-w-7xl space-y-8 p-6 md:p-8">
+    <header className="rounded-2xl bg-brand-green p-6 text-white">
+      <p className="text-sm uppercase">Agentes Tropi SaaS · {membership.role}</p>
+      <h1 className="text-3xl font-bold">{organization.name}</h1>
+      <p className="text-sm">Empresa: {organization.status}. Los agentes aún no tienen motor de ejecución.</p>
+    </header>
+    <nav aria-label="Organizaciones" className="flex flex-wrap gap-2">
+      {organizations.map(org=><Link key={org.id} href={'/workspace?org='+org.id} aria-current={org.id===selectedId?'page':undefined}
+        className="rounded-lg border px-3 py-2 text-sm">{org.name}</Link>)}
+    </nav>
+    {errorMessage && <p role="alert" className="rounded bg-amber-50 p-3 text-amber-900">{errorMessage}</p>}
+    {params.saved==='1' && <p role="status" className="rounded bg-green-50 p-3">Perfil guardado.</p>}
+    <section className="grid gap-4 sm:grid-cols-3">
+      <div className="card p-5"><p>Agentes incluidos</p><strong className="text-3xl">{agents.filter(a=>a.tier==='included').length}</strong></div>
+      <div className="card p-5"><p>Agentes premium</p><strong className="text-3xl">{agents.filter(a=>a.tier==='premium').length}</strong></div>
+      <div className="card p-5"><p>Permisos vigentes</p><strong className="text-3xl">{permitted.size}</strong></div>
+    </section>
+    <section className="card space-y-3 p-6">
+      <h2 className="text-xl font-bold">Perfil empresarial</h2>
+      <form action={saveBusinessProfile} className="grid gap-4 sm:grid-cols-2">
+        <input type="hidden" name="organization_id" value={selectedId} />
+        <label className="text-sm">Nombre comercial
+          <input name="business_name" required minLength={2} maxLength={120} disabled={!editable} defaultValue={profile.data?.business_name??organization.name} className="mt-1 w-full rounded border p-3" />
+        </label>
+        <label className="text-sm">Sector
+          <input name="industry" maxLength={120} disabled={!editable} defaultValue={profile.data?.industry??''} className="mt-1 w-full rounded border p-3" />
+        </label>
+        <label className="text-sm sm:col-span-2">Sitio web
+          <input name="website_url" type="url" disabled={!editable} defaultValue={profile.data?.website_url??''} className="mt-1 w-full rounded border p-3" />
+        </label>
+        <label className="text-sm sm:col-span-2">Descripción
+          <textarea name="description" maxLength={2000} rows={3} disabled={!editable} defaultValue={profile.data?.description??''} className="mt-1 w-full rounded border p-3" />
+        </label>
+        {editable && <button className="rounded bg-brand-green px-4 py-3 text-white sm:col-span-2">Guardar cambios</button>}
+      </form>
+    </section>
+    <section className="space-y-3">
+      <h2 className="text-xl font-bold">Catálogo de agentes</h2>
+      <p className="text-sm">Catálogo real de Supabase. Los permisos no representan ejecuciones de IA operativas.</p>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{agents.map(agent=><article key={agent.key} className="card space-y-2 p-5">
+        <p className="text-xs uppercase">{agent.module} · {agent.tier}</p>
+        <h3 className="font-bold">{agent.name}</h3><p className="text-sm">{agent.description}</p>
+        <p className="text-xs">{agent.external_code}</p>
+        <p className="text-sm font-semibold">{permitted.has(agent.key)?'Permiso asignado':'Sin permiso'} · {agent.status==='active'?'Activo en catálogo':'Beta'}</p>
+      </article>)}</div>
+    </section>
+    <section className="grid gap-4 md:grid-cols-2">
+      <article className="card p-5"><h2 className="mb-3 font-bold">Últimas ejecuciones</h2>
+        {runs.data?.length?<ul>{runs.data.map(r=><li key={r.id}>{r.status} · {new Date(r.created_at).toLocaleDateString('es-MX')}</li>)}</ul>:<p>Sin ejecuciones registradas.</p>}
+      </article>
+      <article className="card p-5"><h2 className="mb-3 font-bold">Últimos consumos</h2>
+        {usage.data?.length?<ul>{usage.data.map(u=><li key={u.id}>{u.metric}: {u.quantity} {u.unit}</li>)}</ul>:<p>Sin consumo registrado.</p>}
+      </article>
+    </section>
   </main>;
 }
