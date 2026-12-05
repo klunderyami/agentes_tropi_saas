@@ -83,12 +83,13 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     .map(e=>e.agent_key));
   const agents=catalog.data??[];
   return <main className="mx-auto max-w-7xl space-y-8 p-6 md:p-8">
-    <header className="rounded-2xl bg-brand-green p-6 text-white">
-      <p className="text-sm uppercase">Agentes Tropi SaaS · {membership.role}</p>
-      <h1 className="text-3xl font-bold">{organization.name}</h1>
+    <header className="tropi-hero">
+      <p className="tropi-kicker">Tropi Intelligence · Espacio empresarial · {membership.role}</p>
+      <h1 className="mt-4 text-4xl font-bold md:text-5xl">{organization.name}</h1><p className="mt-3 text-lg">Tu centro de inteligencia empresarial.</p>
       <p className="text-sm">Empresa: {organization.status}. Motor de ejecución en beta.</p>
     </header>
     {platformAdmin === true && <Link href="/platform" className="inline-block rounded border px-4 py-2">Administración global</Link>}
+    <nav className="tropi-nav" aria-label="Secciones"><a href="#agents">Agentes IA</a><a href="#activity">Actividad</a><a href="#business">Mi empresa</a><a href="#whatsapp-inbox">WhatsApp</a>{editable && <a href="#settings">Configuración</a>}</nav>
     <nav aria-label="Organizaciones" className="flex flex-wrap gap-2">
       {organizations.map(org=><Link key={org.id} href={'/workspace?org='+org.id} aria-current={org.id===selectedId?'page':undefined}
         className="rounded-lg border px-3 py-2 text-sm">{org.name}</Link>)}
@@ -100,11 +101,11 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     {params.members==='updated' && <p role="status" className="rounded bg-green-50 p-3">Equipo actualizado.</p>}
     <PendingInvitations invitations={invitations} />
     <section className="grid gap-4 sm:grid-cols-3">
-      <div className="card p-5"><p>Agentes incluidos</p><strong className="text-3xl">{agents.filter(a=>a.tier==='included').length}</strong></div>
-      <div className="card p-5"><p>Agentes premium</p><strong className="text-3xl">{agents.filter(a=>a.tier==='premium').length}</strong></div>
-      <div className="card p-5"><p>Permisos vigentes</p><strong className="text-3xl">{permitted.size}</strong></div>
+      <div className="card tropi-metric p-5"><p>Agentes incluidos</p><strong className="text-3xl">{agents.filter(a=>a.tier==='included').length}</strong></div>
+      <div className="card tropi-metric p-5"><p>Agentes premium</p><strong className="text-3xl">{agents.filter(a=>a.tier==='premium').length}</strong></div>
+      <div className="card tropi-metric p-5"><p>Permisos vigentes</p><strong className="text-3xl">{permitted.size}</strong></div>
     </section>
-    <section className="card space-y-3 p-6">
+    <section id="business" className="card space-y-3 p-6">
       <h2 className="text-xl font-bold">Perfil empresarial</h2>
       <form action={saveBusinessProfile} className="grid gap-4 sm:grid-cols-2">
         <input type="hidden" name="organization_id" value={selectedId} />
@@ -123,10 +124,10 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         {editable && <button className="rounded bg-brand-green px-4 py-3 text-white sm:col-span-2">Guardar cambios</button>}
       </form>
     </section>
-    <section className="space-y-3">
+    <section id="agents" className="space-y-3">
       <h2 className="text-xl font-bold">Catálogo de agentes</h2>
       <p className="text-sm">Selecciona un agente con permiso vigente. La ejecución requiere un proveedor IA configurado.</p>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{agents.map(agent=><article key={agent.key} className="card space-y-2 p-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{agents.map(agent=><article key={agent.key} className="card tropi-agent space-y-2 p-5">
         <p className="text-xs uppercase">{agent.module} · {agent.tier}</p>
         <h3 className="font-bold">{agent.name}</h3><p className="text-sm">{agent.description}</p>
         <p className="text-xs">{agent.external_code}</p>
@@ -134,7 +135,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       {permitted.has(agent.key) && <Link className="inline-block rounded border px-3 py-2 text-sm" href={'/workspace/agents/'+agent.key+'?org='+selectedId}>Abrir agente</Link>}
       </article>)}</div>
     </section>
-    <section className="grid gap-4 md:grid-cols-2">
+    <section id="activity" className="grid gap-4 md:grid-cols-2">
       <article className="card p-5"><h2 className="mb-3 font-bold">Últimas ejecuciones</h2>
         {runs.data?.length?<ul>{runs.data.map(r=><li key={r.id}>{r.status} · {new Date(r.created_at).toLocaleDateString('es-MX')}</li>)}</ul>:<p>Sin ejecuciones registradas.</p>}
       </article>
@@ -151,7 +152,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         <p className="whitespace-pre-wrap break-words text-sm">{message.text_body??'Mensaje no textual: solo se conserva su tipo.'}</p>
       </li>)}</ul>:<p>Aún no hay mensajes recibidos.</p>}
     </section>
-    {editable && <IntegrationManagement org={selectedId} feedback={params.integration} />}
+    {editable && <div id="settings"><IntegrationManagement org={selectedId} feedback={params.integration} /></div>}
     {editable && <MemberManagement organizationId={selectedId} actorRole={membership.role} />}
     <form action="/auth/signout" method="post"><button className="rounded border px-4 py-2 text-sm">Cerrar sesión</button></form>
   </main>;
