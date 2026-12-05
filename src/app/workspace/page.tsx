@@ -67,14 +67,15 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     <form action="/auth/signout" method="post"><button>Cerrar sesión</button></form>
   </main>;
   const editable = ['owner','admin'].includes(membership.role);
-  const [profile,catalog,entitlements,runs,usage] = await Promise.all([
+  const [profile,catalog,entitlements,runs,usage,inbound] = await Promise.all([
     supabase.from('business_profiles').select('business_name,industry,description,website_url').eq('organization_id',selectedId).maybeSingle(),
     supabase.from('agent_catalog').select('key,name,module,description,tier,status,external_code').not('external_code','is',null).order('sort_order'),
     supabase.from('organization_agent_entitlements').select('agent_key,starts_at,expires_at').eq('organization_id',selectedId),
     supabase.from('agent_runs').select('id,status,created_at').eq('organization_id',selectedId).order('created_at',{ascending:false}).limit(5),
     supabase.from('usage_events').select('id,metric,quantity,unit,occurred_at').eq('organization_id',selectedId).order('occurred_at',{ascending:false}).limit(5),
+    supabase.from('whatsapp_inbound_messages').select('id,sender_wa_id,message_type,text_body,received_at').eq('organization_id',selectedId).order('received_at',{ascending:false}).limit(15),
   ]);
-  if (profile.error || catalog.error || entitlements.error || runs.error || usage.error)
+  if (profile.error || catalog.error || entitlements.error || runs.error || usage.error || inbound.error)
     return <main className="p-8">No se pudieron cargar los datos empresariales. Comprueba las migraciones y políticas RLS.</main>;
   const now=Date.now();
   const permitted=new Set((entitlements.data??[])
@@ -140,6 +141,14 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       <article className="card p-5"><h2 className="mb-3 font-bold">Últimos consumos</h2>
         {usage.data?.length?<ul>{usage.data.map(u=><li key={u.id}>{u.metric}: {u.quantity} {u.unit}</li>)}</ul>:<p>Sin consumo registrado.</p>}
       </article>
+    </section>
+    <section id="whatsapp-inbox" className="card space-y-3 p-6">
+      <h2 className="text-xl font-bold">Mensajes recibidos · WhatsApp</h2>
+      <p className="text-sm">Bandeja de solo lectura. No se envían respuestas automáticas.</p>
+      {inbound.data?.length?<ul className="space-y-3">{inbound.data.map(message=><li key={message.id} className="rounded border p-3">
+        <p className="text-sm font-semibold">{message.sender_wa_id} · {message.message_type} · {new Date(message.received_at).toLocaleString('es-MX')}</p>
+        <p className="whitespace-pre-wrap break-words text-sm">{message.text_body??'Mensaje no textual: solo se conserva su tipo.'}</p>
+      </li>)}</ul>:<p>Aún no hay mensajes recibidos.</p>}
     </section>
     {editable && <IntegrationManagement org={selectedId} feedback={params.integration} />}
     {editable && <MemberManagement organizationId={selectedId} actorRole={membership.role} />}
