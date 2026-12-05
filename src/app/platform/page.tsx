@@ -66,7 +66,7 @@ export default async function PlatformPage() {
   const organizationRows = organizations.data ?? [];
   const userRows = (users.data ?? []) as PlatformUser[];
   const auditRows = audits.data ?? [];
-  const companyNames = new Map(organizationRows.map(o => [o.id, o.name]));
+  const companyNames = new Map<string, string>(organizationRows.map(o => [o.id, o.name] as [string, string]));
   return <main className="mx-auto max-w-7xl space-y-8 p-6 md:p-8">
     <header className="space-y-2">
       <Link href="/workspace" className="text-sm underline">Volver a mi empresa</Link>
