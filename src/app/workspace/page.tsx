@@ -2,12 +2,13 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createOrganization, saveBusinessProfile } from './actions';
+import { IntegrationManagement } from './IntegrationManagement';
 import { MemberManagement } from './MemberManagement';
 import { PendingInvitations, type PendingInvitation } from './PendingInvitations';
 
 export const dynamic = 'force-dynamic';
 
-type Params = { org?: string; saved?: string; error?: string; members?: string };
+type Params = { org?: string; saved?: string; error?: string; members?: string; integration?: string };
 const errors: Record<string,string> = {
   organization: 'No se pudo crear la empresa. Comprueba si ya tienes una organización como propietario.',
   forbidden: 'No tienes permisos para esta acción.',
@@ -140,6 +141,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         {usage.data?.length?<ul>{usage.data.map(u=><li key={u.id}>{u.metric}: {u.quantity} {u.unit}</li>)}</ul>:<p>Sin consumo registrado.</p>}
       </article>
     </section>
+    {editable && <IntegrationManagement org={selectedId} feedback={params.integration} />}
     {editable && <MemberManagement organizationId={selectedId} actorRole={membership.role} />}
     <form action="/auth/signout" method="post"><button className="rounded border px-4 py-2 text-sm">Cerrar sesión</button></form>
   </main>;
