@@ -34,13 +34,13 @@ export default function LoginPage() {
         });
         if (error) throw error;
         setMessage(data.session
-          ? 'Cuenta creada. Tu espacio de trabajo se está preparando.'
+          ? 'Cuenta creada. Puedes crear tu empresa al entrar.'
           : 'Registro recibido. Confirma tu correo para activar tu espacio de trabajo.');
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        const requested = new URLSearchParams(window.location.search).get('next') || '/admin';
-        window.location.assign(requested.startsWith('/') && !requested.startsWith('//') ? requested : '/admin');
+        const requested = new URLSearchParams(window.location.search).get('next') || '/workspace';
+        window.location.assign(requested.startsWith('/') && !requested.startsWith('//') ? requested : '/workspace');
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No fue posible completar el acceso.');
