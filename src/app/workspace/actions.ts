@@ -49,3 +49,59 @@ export async function saveBusinessProfile(formData: FormData) {
   revalidatePath('/workspace');
   redirect('/workspace?org=' + organizationId + '&saved=1');
 }
+
+async function requireUserAndOrg(formData: FormData) {
+  const organizationId = String(formData.get('organization_id') ?? '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(organizationId)) {
+    redirect('/workspace?error=invalid-org');
+  }
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  return { supabase, organizationId };
+}
+
+export async function addOrganizationMember(formData: FormData) {
+  const { supabase, organizationId } = await requireUserAndOrg(formData);
+  const email = String(formData.get('email') ?? '').trim().toLowerCase();
+  const role = String(formData.get('role') ?? '');
+  if (email.length < 5 || !email.includes('@') || !['admin','worker'].includes(role)) {
+    redirect('/workspace?org=' + organizationId + '&error=invalid-member');
+  }
+  // Existing RPC validates actor role, target membership and user existence.
+  const { error } = await supabase.rpc('add_organization_member', {
+    target_organization_id: organizationId, member_email: email, member_role: role,
+  });
+  if (error) redirect('/workspace?org=' + organizationId + '&error=add-member');
+  revalidatePath('/workspace');
+  redirect('/workspace?org=' + organizationId + '&members=updated');
+}
+
+export async function updateOrganizationMemberRole(formData: FormData) {
+  const { supabase, organizationId } = await requireUserAndOrg(formData);
+  const memberId = String(formData.get('user_id') ?? '');
+  const role = String(formData.get('role') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(memberId) || !['admin','worker'].includes(role)) {
+    redirect('/workspace?org=' + organizationId + '&error=invalid-member');
+  }
+  const { error } = await supabase.rpc('update_organization_member_role', {
+    target_organization_id: organizationId, member_user_id: memberId, new_role: role,
+  });
+  if (error) redirect('/workspace?org=' + organizationId + '&error=member-role');
+  revalidatePath('/workspace');
+  redirect('/workspace?org=' + organizationId + '&members=updated');
+}
+
+export async function removeOrganizationMember(formData: FormData) {
+  const { supabase, organizationId } = await requireUserAndOrg(formData);
+  const memberId = String(formData.get('user_id') ?? '');
+  if (!/^[0-9a-f-]{36}$/i.test(memberId)) {
+    redirect('/workspace?org=' + organizationId + '&error=invalid-member');
+  }
+  const { error } = await supabase.rpc('remove_organization_member', {
+    target_organization_id: organizationId, member_user_id: memberId,
+  });
+  if (error) redirect('/workspace?org=' + organizationId + '&error=remove-member');
+  revalidatePath('/workspace');
+  redirect('/workspace?org=' + organizationId + '&members=updated');
+}
