@@ -15,3 +15,6 @@ Thumbs.db
 
 # Automation tooling
 .n8n/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
