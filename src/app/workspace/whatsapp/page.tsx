@@ -1,3 +1,4 @@
+import { sendApprovedDraft } from './send';
 import { mutateDraft } from './actions';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -20,12 +21,12 @@ export default async function WhatsAppPage({searchParams}:{searchParams:Promise<
   const selected=conversation?await db.from('whatsapp_conversations').select('id').eq('organization_id',org).eq('id',conversation).maybeSingle():null;
   if(conversation&&!selected?.data) notFound();
   const messages=conversation?await db.from('whatsapp_inbound_messages').select('id,message_type,text_body,received_at').eq('organization_id',org).eq('conversation_id',conversation).order('received_at',{ascending:false}).limit(50):null;
-  const drafts=conversation?await db.from('whatsapp_drafts').select('id,body,status,updated_at').eq('organization_id',org).eq('conversation_id',conversation).order('created_at',{ascending:false}).limit(30):null;
+  const drafts=conversation?await db.from('whatsapp_drafts').select('id,body,status,updated_at,send_status').eq('organization_id',org).eq('conversation_id',conversation).order('created_at',{ascending:false}).limit(30):null;
   const editable=['owner','admin'].includes(membership.data.role);
   return <main className="mx-auto max-w-6xl space-y-5 p-6">
     <Link href={'/workspace?org='+org+'#whatsapp-inbox'}>Volver al espacio empresarial</Link>
     <h1 className="text-2xl font-bold">Conversaciones WhatsApp · {organization.data.name}</h1>
-    <p>Consulta de mensajes entrantes. No se realizan envíos.</p>
+    <p>Consulta mensajes y revisa respuestas. El envío requiere autorización explícita.</p>
     <div className="grid gap-4 md:grid-cols-2">
       <section className="card space-y-3 p-4"><h2 className="font-bold">Últimas 50 conversaciones</h2>
       {conversations.error?<p>No se pudieron cargar las conversaciones.</p>:conversations.data?.length?conversations.data.map(c=><Link key={c.id} className="block rounded border p-3" href={'/workspace/whatsapp?org='+org+'&conversation='+c.id}>{c.contact_wa_id} · {new Date(c.last_message_at).toLocaleString('es-MX')}</Link>):<p>Sin conversaciones.</p>}</section>
@@ -34,6 +35,7 @@ export default async function WhatsAppPage({searchParams}:{searchParams:Promise<
       </section>
     </div>
     {conversation&&<section className="card space-y-4 p-5"><h2 className="font-bold">Borradores de respuesta</h2>
+      {review?.startsWith('send_')&&<p role="status">{review==='send_accepted'?'Aceptado por Meta; entrega no confirmada.':review==='send_uncertain'?'Resultado incierto. No repetir el envío.':review==='send_disabled'?'Envíos desactivados.':'Envío bloqueado por permisos, estado o ventana de atención.'}</p>}
       {review==='saved'&&<p role="status">Cambio guardado. No se ha enviado ningún mensaje.</p>}
       {review==='error'&&<p role="alert">No se pudo guardar. Actualiza la conversación y revisa los permisos.</p>}
       {editable&&<form action={mutateDraft} className="space-y-2">
@@ -51,6 +53,11 @@ export default async function WhatsAppPage({searchParams}:{searchParams:Promise<
         {editable&&d.status==='draft'&&<form action={mutateDraft} className="mt-2 flex gap-2">
           <input type="hidden" name="org" value={org}/><input type="hidden" name="conversation" value={conversation}/><input type="hidden" name="draft" value={d.id}/><input type="hidden" name="revision" value={d.updated_at}/>
           <button name="operation" value="approve" className="rounded border p-2">Aprobar texto guardado</button><button name="operation" value="reject" className="rounded border p-2">Rechazar</button>
+        </form>}
+        {d.status==='approved'&&<p>Envío: {d.send_status}</p>}
+        {editable&&d.status==='approved'&&d.send_status==='not_sent'&&process.env.WHATSAPP_SEND_ENABLED==='true'&&<form action={sendApprovedDraft}>
+          <input type="hidden" name="org" value={org}/><input type="hidden" name="conversation" value={conversation}/><input type="hidden" name="draft" value={d.id}/>
+          <button className="rounded border p-2">Enviar respuesta aprobada a WhatsApp</button>
         </form>}
       </article>)}
     </section>}
