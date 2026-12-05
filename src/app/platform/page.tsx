@@ -97,6 +97,7 @@ export default async function PlatformPage() {
           <h3 className="font-semibold">{org.name}</h3>
           <p className="text-sm">Estado: <strong>{org.status}</strong></p>
           <p className="break-all text-xs text-stone-500">{org.id}</p>
+          <Link href={"/platform/organizations/" + org.id} className="inline-block text-sm font-semibold text-brand-green underline">Ver datos y auditoría</Link>
           <form action={changeStatus} className="flex flex-wrap gap-2">
             <input type="hidden" name="organization_id" value={org.id} />
             <select name="status" defaultValue={org.status} className="rounded border p-2" aria-label={'Estado de ' + org.name}>
