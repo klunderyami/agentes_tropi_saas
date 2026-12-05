@@ -1,7 +1,7 @@
 import 'server-only';
 import { verifyWhatsApp } from './whatsapp';
 
-export const verifiableProviders=['whatsapp','facebook','instagram','make'] as const;
+export const verifiableProviders=['whatsapp','facebook','instagram','make','google','n8n'] as const;
 export async function verifyIntegration(provider:string,settings:Record<string,string>,credentials:Record<string,string>){
  if(provider==='whatsapp') return verifyWhatsApp(settings,credentials);
  if(provider==='facebook'||provider==='instagram'){
@@ -23,6 +23,29 @@ export async function verifyIntegration(provider:string,settings:Record<string,s
   if(!response.ok) throw new Error('VERIFICATION_FAILED');
   const data=await response.json();
   if(String(data.organization?.id)!==settings.organization_id) throw new Error('VERIFICATION_FAILED');
+  return;
+ }
+ if(provider==='google'){
+  const clientId=process.env.GOOGLE_OAUTH_CLIENT_ID, clientSecret=process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+  if(!clientId||!clientSecret||!credentials.refresh_token||!settings.account_email) throw new Error('INVALID_GOOGLE_CONFIG');
+  const token=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:credentials.refresh_token,grant_type:'refresh_token'}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!token.ok) throw new Error('VERIFICATION_FAILED');
+  const data=await token.json();
+  if(typeof data.access_token!=='string') throw new Error('VERIFICATION_FAILED');
+  const response=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+data.access_token},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!response.ok) throw new Error('VERIFICATION_FAILED');
+  const profile=await response.json();
+  if(profile.email_verified!==true||typeof profile.email!=='string'||profile.email.toLowerCase()!==settings.account_email.toLowerCase()) throw new Error('VERIFICATION_FAILED');
+  return;
+ }
+ if(provider==='n8n'){
+  const url=new URL(settings.instance_url);
+  const allowed=(process.env.N8N_ALLOWED_ORIGINS??'').split(',').map(s=>s.trim());
+  if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.pathname!=='/'||!allowed.includes(url.origin)||!credentials.api_key) throw new Error('INVALID_N8N_CONFIG');
+  const response=await fetch(new URL('/api/v1/workflows?limit=1',url),{headers:{'X-N8N-API-KEY':credentials.api_key},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!response.ok) throw new Error('VERIFICATION_FAILED');
+  const data=await response.json();
+  if(!Array.isArray(data.data)) throw new Error('VERIFICATION_FAILED');
   return;
  }
  throw new Error('UNSUPPORTED_VERIFICATION');
