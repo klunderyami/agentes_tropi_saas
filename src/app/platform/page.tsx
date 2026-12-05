@@ -40,6 +40,10 @@ type PlatformUser = {
 
 export default async function PlatformPage() {
   const client = await requirePlatformAdmin();
+  const { error: auditError } = await client.rpc('record_platform_access');
+  if (auditError) {
+    return <main className="mx-auto max-w-5xl p-6"><h1 className="text-2xl font-bold">Administración global</h1><p role="alert">No se pudo registrar el acceso administrativo de forma segura.</p></main>;
+  }
   const [organizations, users, audits, agents, runs, consumption] = await Promise.all([
     client.from('organizations').select('id,name,status').order('name'),
     client.rpc('list_platform_users'),
