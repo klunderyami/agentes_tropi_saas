@@ -4,7 +4,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: {
     default: 'Agentes Tropi SaaS',
-    template: '%s · Tropicaña Admin',
+    template: '%s · Tropi Intelligence',
   },
   description:
     'Plataforma SaaS multiempresa para agentes de inteligencia artificial y automatización empresarial.',
