@@ -3,10 +3,11 @@ import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createOrganization, saveBusinessProfile } from './actions';
 import { MemberManagement } from './MemberManagement';
+import { PendingInvitations, type PendingInvitation } from './PendingInvitations';
 
 export const dynamic = 'force-dynamic';
 
-type Params = { org?: string; saved?: string; error?: string };
+type Params = { org?: string; saved?: string; error?: string; members?: string };
 const errors: Record<string,string> = {
   organization: 'No se pudo crear la empresa. Comprueba si ya tienes una organización como propietario.',
   forbidden: 'No tienes permisos para esta acción.',
@@ -18,6 +19,10 @@ const errors: Record<string,string> = {
   'add-member': 'No fue posible agregar el usuario. Debe tener una cuenta existente y no pertenecer todavía a esta empresa.',
   'member-role': 'No fue posible cambiar el rol.',
   'remove-member': 'No fue posible retirar al usuario.',
+  'invite-member': 'No se pudo crear la invitación. Verifica que el correo no esté invitado o ya sea miembro.',
+  'revoke-invite': 'No se pudo revocar la invitación.',
+  'invalid-invite': 'La invitación no es válida.',
+  'accept-invite': 'No se pudo aceptar la invitación. Comprueba el correo confirmado y la vigencia.',
 };
 
 export default async function WorkspacePage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -29,10 +34,14 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     .from('organization_members').select('organization_id,role').eq('user_id',user.id).order('organization_id');
   if (membershipError) return <main className="p-8">Error al consultar membresías. Revisa la configuración Supabase.</main>;
   const errorMessage = params.error ? errors[params.error] ?? 'Operación no completada.' : null;
+  const { data: invitationRows, error: invitationsError } = await supabase.rpc('list_my_invitations');
+  const invitations: PendingInvitation[] = !invitationsError && Array.isArray(invitationRows)
+    ? invitationRows as PendingInvitation[] : [];
   if (!memberships?.length) return <main className="mx-auto max-w-2xl space-y-6 p-8">
     <h1 className="text-3xl font-bold">Crea tu empresa · Agentes Tropi SaaS</h1>
     <p>Tu cuenta todavía no tiene una organización. Los datos estarán aislados de otras empresas.</p>
     {errorMessage && <p role="alert" className="rounded bg-amber-50 p-3 text-amber-900">{errorMessage}</p>}
+    <PendingInvitations invitations={invitations} />
     <form action={createOrganization} className="card space-y-4 p-6">
       <label className="block font-semibold">Nombre comercial
         <input name="name" minLength={2} maxLength={120} required className="mt-2 w-full rounded border p-3" />
@@ -84,6 +93,10 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     </nav>
     {errorMessage && <p role="alert" className="rounded bg-amber-50 p-3 text-amber-900">{errorMessage}</p>}
     {params.saved==='1' && <p role="status" className="rounded bg-green-50 p-3">Perfil guardado.</p>}
+    {params.members==='invited' && <p role="status" className="rounded bg-green-50 p-3">Invitación creada. Comparte el aviso con la persona destinataria para que se registre e ingrese con su correo confirmado.</p>}
+    {params.members==='joined' && <p role="status" className="rounded bg-green-50 p-3">Invitación aceptada. Ya tienes acceso a la empresa.</p>}
+    {params.members==='updated' && <p role="status" className="rounded bg-green-50 p-3">Equipo actualizado.</p>}
+    <PendingInvitations invitations={invitations} />
     <section className="grid gap-4 sm:grid-cols-3">
       <div className="card p-5"><p>Agentes incluidos</p><strong className="text-3xl">{agents.filter(a=>a.tier==='included').length}</strong></div>
       <div className="card p-5"><p>Agentes premium</p><strong className="text-3xl">{agents.filter(a=>a.tier==='premium').length}</strong></div>
