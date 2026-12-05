@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 export type RunState = { text?: string; error?: string; runId?: string };
 export async function runAgentAction(_previous: RunState, form: FormData): Promise<RunState> {
   try {
-    const result = await executeManualAgent(String(form.get('org') ?? ''), String(form.get('agent') ?? ''), String(form.get('request') ?? ''), String(form.get('key') ?? ''), String(form.get('source_run') ?? '') || undefined);
+    const result = await executeManualAgent(String(form.get('org') ?? ''), String(form.get('agent') ?? ''), String(form.get('request') ?? ''), String(form.get('key') ?? ''), String(form.get('source_run') ?? '') || undefined, String(form.get('conversation') ?? '') || undefined);
     revalidatePath('/workspace');
     return { text: result.text, runId: result.runId };
   } catch (error) {
