@@ -61,7 +61,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-brand-cream px-5 py-12">
+    <main className="tropi-login">
+      <section className="tropi-hero"><p className="tropi-kicker">Tropi Intelligence · AI Suite</p><h2 className="mt-6 text-4xl font-bold leading-tight md:text-5xl">Tu negocio.<br/>Una nueva inteligencia.</h2><p className="mt-5 max-w-md text-lg">Un espacio para conectar estrategia, creatividad y automatización empresarial.</p><div className="mt-10 grid grid-cols-2 gap-4"><div className="rounded-2xl border border-white/20 p-4"><strong className="text-3xl">35</strong><p className="text-sm">Agentes especializados</p></div><div className="rounded-2xl border border-white/20 p-4"><strong className="text-3xl">IA</strong><p className="text-sm">Asistencia empresarial</p></div></div></section>
       <section className="w-full max-w-md rounded-2xl border border-black/10 bg-white p-8 shadow-xl">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-green text-2xl font-black text-brand-cream">A</div>
