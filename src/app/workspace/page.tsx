@@ -48,6 +48,14 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const membership = memberships.find(m=>m.organization_id===selectedId);
   const organization = organizations.find(o=>o.id===selectedId);
   if (!membership || !organization) return <main className="p-8">No tienes acceso a esta organización. <Link href="/workspace">Volver</Link></main>;
+  const { data: platformAdmin } = await supabase.rpc('is_platform_admin');
+  if (organization.status !== 'active') return <main className="mx-auto max-w-2xl space-y-4 p-8">
+    <h1 className="text-2xl font-bold">Empresa no activa</h1>
+    <p>El acceso operativo de {organization.name} está pausado. Contacta con la administración de la plataforma.</p>
+    {organizations.filter(o=>o.status==='active').map(o=><Link key={o.id} href={'/workspace?org='+o.id}>{o.name}</Link>)}
+    {platformAdmin === true && <Link href="/platform">Administración global</Link>}
+    <form action="/auth/signout" method="post"><button>Cerrar sesión</button></form>
+  </main>;
   const editable = ['owner','admin'].includes(membership.role);
   const [profile,catalog,entitlements,runs,usage] = await Promise.all([
     supabase.from('business_profiles').select('business_name,industry,description,website_url').eq('organization_id',selectedId).maybeSingle(),
@@ -69,6 +77,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       <h1 className="text-3xl font-bold">{organization.name}</h1>
       <p className="text-sm">Empresa: {organization.status}. Los agentes aún no tienen motor de ejecución.</p>
     </header>
+    {platformAdmin === true && <Link href="/platform" className="inline-block rounded border px-4 py-2">Administración global</Link>}
     <nav aria-label="Organizaciones" className="flex flex-wrap gap-2">
       {organizations.map(org=><Link key={org.id} href={'/workspace?org='+org.id} aria-current={org.id===selectedId?'page':undefined}
         className="rounded-lg border px-3 py-2 text-sm">{org.name}</Link>)}
