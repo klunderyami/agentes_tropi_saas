@@ -13,9 +13,9 @@
 El directorio `supabase/migrations/` reproduce las versiones aplicadas a **klunder-ai-business**:
 `20261113180000`, `20261113181000`, `20261114014556`,
 `20261115090000`, `20261115091000`, `20261115092000`,
-`20261205155337`.
+`20261205155337`, `20261205160101`, `20261205160214`.
 
-Las seis primeras se recuperaron del historial de migraciones **ya aplicadas**. La séptima es la migración nueva `adapt_klunder_ai_business_phase1`, aplicada y verificada el 5 de diciembre de 2026.
+Las seis primeras se recuperaron del historial de migraciones **ya aplicadas**. La séptima (`adapt_klunder_ai_business_phase1`) añade la base empresarial compatible; la octava corrige el tipo del correo al listar miembros y la novena consolida políticas RLS de lectura. Todas están aplicadas y versionadas con su versión remota.
 
 Los archivos antiguos que daban por supuesta otra estructura se preservaron en
 `supabase/reference/fresh_schema_only/` para consulta histórica, **fuera de la ruta ejecutable**.
@@ -51,6 +51,8 @@ Pruebas SQL transaccionales exitosas y revertidas:
 2. Rechazo de referencias de consumo a ejecuciones de otro tenant.
 3. Acceso de usuario A solo a datos A, sin lectura ni escritura en datos B.
 4. RPC autenticada de creación de empresa y rol owner.
+5. RPC para agregar, listar, cambiar rol y retirar miembros de una organización; se corrigió un problema de conversión `varchar` a `text` detectado durante la prueba.
+6. Revalidación RLS después de consolidar políticas. El analizador de rendimiento reporta cero advertencias.
 
 **Pendientes:** TypeScript/Next build del código Fase 1 (validación local agrupada al final); pruebas de navegador y flujos reales Auth; revisión final de nueve advertencias de linter heredadas por funciones `SECURITY DEFINER`. No se alteraron ni deshabilitaron funciones RPC anteriores sin reemplazo y análisis de permisos.
 
