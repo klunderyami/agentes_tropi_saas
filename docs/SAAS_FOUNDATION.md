@@ -44,3 +44,10 @@ No usar claves `service_role` en el navegador ni en variables `NEXT_PUBLIC_*`. L
 - Conectar redes sociales mediante OAuth por organización.
 - Implementar publicación programada, aprobaciones y registros de auditoría.
 - Generar y versionar el lockfile npm después de instalar dependencias y ejecutar el build en CI.
+
+
+## Endurecimiento de permisos del navegador
+
+La migración `20261205000100_least_privilege_browser_grants.sql` elimina los grants amplios para `anon` y `authenticated` y vuelve a conceder solo las operaciones necesarias. En particular, el navegador solo puede solicitar ejecuciones escribiendo `organization_id`, `user_id`, `agent_id` e `input`; no puede escribir estado, salida, proveedor, modelo, tokens, coste ni timestamps de finalización. Las membresías, los entitlements, el catálogo y el ledger son superficies de solo lectura para el navegador.
+
+Esta migración queda versionada pero **no aplicada**. Antes de ejecutarla en el nuevo proyecto Supabase deben verificarse las políticas RLS existentes, el acceso server-side y las pruebas de aislamiento entre organizaciones.
