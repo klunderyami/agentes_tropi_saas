@@ -105,3 +105,47 @@ export async function removeOrganizationMember(formData: FormData) {
   revalidatePath('/workspace');
   redirect('/workspace?org=' + organizationId + '&members=updated');
 }
+
+export async function inviteOrganizationMember(formData: FormData) {
+  const { supabase, organizationId } = await requireUserAndOrg(formData);
+  const email = String(formData.get('email') ?? '').trim().toLowerCase();
+  const role = String(formData.get('role') ?? '');
+  if (email.length < 5 || email.length > 320 || !email.includes('@') || !['admin','worker'].includes(role)) {
+    redirect('/workspace?org=' + organizationId + '&error=invalid-member');
+  }
+  // The RPC verifies active organization, actor role and the requested invitation role.
+  const { error } = await supabase.rpc('invite_organization_member', {
+    target_organization_id: organizationId, invite_email: email, invite_role: role,
+  });
+  if (error) redirect('/workspace?org=' + organizationId + '&error=invite-member');
+  revalidatePath('/workspace');
+  redirect('/workspace?org=' + organizationId + '&members=invited');
+}
+
+export async function revokeOrganizationInvitation(formData: FormData) {
+  const { supabase, organizationId } = await requireUserAndOrg(formData);
+  const id = String(formData.get('invitation_id') ?? '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    redirect('/workspace?org=' + organizationId + '&error=invalid-member');
+  }
+  const { error } = await supabase.rpc('revoke_organization_invitation', { target_invitation_id: id });
+  if (error) redirect('/workspace?org=' + organizationId + '&error=revoke-invite');
+  revalidatePath('/workspace');
+  redirect('/workspace?org=' + organizationId + '&members=updated');
+}
+
+export async function acceptOrganizationInvitation(formData: FormData) {
+  const id = String(formData.get('invitation_id') ?? '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    redirect('/workspace?error=invalid-invite');
+  }
+  const supabase = await createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect('/login');
+  const { data: organizationId, error } = await supabase.rpc('accept_organization_invitation', {
+    target_invitation_id: id,
+  });
+  if (error || typeof organizationId !== 'string') redirect('/workspace?error=accept-invite');
+  revalidatePath('/workspace');
+  redirect('/workspace?org=' + encodeURIComponent(organizationId) + '&members=joined');
+}
