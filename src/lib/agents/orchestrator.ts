@@ -4,10 +4,11 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { agentInstructions, buildAgentMessages } from './instructions';
 import { runWorkersAI } from './provider';
 import { normalizeCustomization, boundedHistory } from './customization';
+import { loadAgentHandoff } from './handoff';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function executeManualAgent(org: string, agent: string, request: string, key: string) {
+export async function executeManualAgent(org: string, agent: string, request: string, key: string, sourceRunId?: string) {
   request = request.trim();
   if (!uuid.test(org) || !uuid.test(key) || !Object.prototype.hasOwnProperty.call(agentInstructions, agent) || !request || request.length > 8000) throw new Error('INVALID_REQUEST');
   const session = await createSupabaseServerClient();
@@ -17,7 +18,8 @@ export async function executeManualAgent(org: string, agent: string, request: st
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !secret || !process.env.CLOUDFLARE_AI_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_AI_MODEL) throw new Error('AI_NOT_CONFIGURED');
   const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: runId, error: reservationError } = await db.rpc('reserve_manual_agent_run', { p_actor: user.id, p_org: org, p_agent: agent, p_request: request, p_key: key });
+  const handoff = sourceRunId ? await loadAgentHandoff(org, sourceRunId) : null;
+  const { data: runId, error: reservationError } = await db.rpc('reserve_manual_agent_run', { p_actor: user.id, p_org: org, p_agent: agent, p_request: handoff ? request.slice(0,7900)+'\n[Referencia de colaboración: '+handoff.sourceRunId+']' : request, p_key: key });
   if (reservationError || typeof runId !== 'string') throw new Error('RUN_NOT_AUTHORIZED');
   let result;
   try {
@@ -31,7 +33,7 @@ export async function executeManualAgent(org: string, agent: string, request: st
     if(history.error) throw new Error('CONTEXT_UNAVAILABLE');
     const customization = normalizeCustomization(instance.data.configuration);
     const memory = (instance.data.configuration?.memory_enabled === true) ? boundedHistory(history.data ?? []) : [];
-    result = await runWorkersAI(buildAgentMessages(agent, { profile, customization, memory }, request));
+    result = await runWorkersAI(buildAgentMessages(agent, { profile, customization, memory, handoff }, request));
   } catch {
     const { error } = await db.from('agent_runs').update({ status: 'failed', error_code: 'EXECUTION_FAILED', finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', runId).eq('organization_id', org).eq('status', 'running');
     if (error) throw new Error('RUN_PERSISTENCE_FAILED');
