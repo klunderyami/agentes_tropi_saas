@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createOrganization, saveBusinessProfile } from './actions';
+import { MemberManagement } from './MemberManagement';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,10 @@ const errors: Record<string,string> = {
   website: 'El sitio web debe comenzar con http o https.',
   'invalid-name': 'El nombre debe contener entre 2 y 120 caracteres.',
   'invalid-org': 'Organización no válida.',
+  'invalid-member': 'Usuario o rol no válido.',
+  'add-member': 'No fue posible agregar el usuario. Debe tener una cuenta existente y no pertenecer todavía a esta empresa.',
+  'member-role': 'No fue posible cambiar el rol.',
+  'remove-member': 'No fue posible retirar al usuario.',
 };
 
 export default async function WorkspacePage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -112,5 +117,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         {usage.data?.length?<ul>{usage.data.map(u=><li key={u.id}>{u.metric}: {u.quantity} {u.unit}</li>)}</ul>:<p>Sin consumo registrado.</p>}
       </article>
     </section>
+    {editable && <MemberManagement organizationId={selectedId} actorRole={membership.role} />}
+    <form action="/auth/signout" method="post"><button className="rounded border px-4 py-2 text-sm">Cerrar sesión</button></form>
   </main>;
 }
