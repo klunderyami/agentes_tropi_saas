@@ -57,8 +57,7 @@ grant update (
   brand_voice,
   target_audience,
   products_services,
-  goals,
-  updated_at
+  goals
 ) on public.business_profiles to authenticated;
 
 -- The catalog is readable but never client-editable.
