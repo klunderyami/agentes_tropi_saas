@@ -144,6 +144,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     </section>
     <section id="whatsapp-inbox" className="card space-y-3 p-6">
       <h2 className="text-xl font-bold">Mensajes recibidos · WhatsApp</h2>
+      <Link className="inline-block rounded border px-3 py-2" href={'/workspace/whatsapp?org='+selectedId}>Abrir conversaciones</Link>
       <p className="text-sm">Bandeja de solo lectura. No se envían respuestas automáticas.</p>
       {inbound.data?.length?<ul className="space-y-3">{inbound.data.map(message=><li key={message.id} className="rounded border p-3">
         <p className="text-sm font-semibold">{message.sender_wa_id} · {message.message_type} · {new Date(message.received_at).toLocaleString('es-MX')}</p>
