@@ -54,3 +54,39 @@ body {
     @apply inline-flex items-center gap-2 rounded-lg border border-brand-tierra/15 bg-white px-3.5 py-2 text-sm font-medium text-brand-tierra transition hover:border-brand-gold hover:text-brand-goldDark focus:outline-none focus:ring-2 focus:ring-brand-gold/30 disabled:pointer-events-none disabled:opacity-50;
   }
 }
+
+/* Tropi Intelligence — visual system */
+:root { --ink:#132d32; --accent:#087f73; --muted:#52666d; }
+body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: radial-gradient(ellipse at 90% 0%,#d9f2eb 0%,transparent 38%),#f5f8fa !important; color:var(--ink) !important; }
+main { scroll-behavior:smooth; }
+main h1,main h2,main h3 { letter-spacing:-.035em; }
+main h2 { font-weight:750; }
+.card { border:1px solid #dce7e8; border-radius:20px; background:#fff; box-shadow:0 8px 28px #153e4710; }
+main article.card { transition:box-shadow .2s,border-color .2s; }
+main article.card:hover { border-color:#8bcfc2; box-shadow:0 12px 32px #153e471a; }
+main input:not([type=checkbox]):not([type=radio]),main textarea,main select { border-color:#cbdadd; border-radius:10px; color:var(--ink); background:#fff; }
+main :is(input,textarea,select,button,a):focus-visible { outline:3px solid #0d9488; outline-offset:3px; }
+main button.bg-brand-green,.btn-primary { background:linear-gradient(120deg,#075e58,#087f73); color:white; border-radius:12px; font-weight:650; }
+main a.rounded,main a.rounded-lg { border-color:#b9d9d5; background:#fff; color:#075e58; border-radius:12px; font-weight:600; }
+main a[aria-current=page] { background:#d8f2eb; border-color:#65b9ab; }
+main table thead { background:#edf5f5; color:#34565b; }
+main table td,main table th { padding:12px; }
+.tropi-hero { position:relative; overflow:hidden; isolation:isolate; padding:clamp(24px,4vw,48px); border-radius:26px; background:linear-gradient(120deg,#102e39,#075e58 70%,#087f73); color:#fff; box-shadow:0 18px 40px #123b4326; }
+.tropi-hero:after { content:""; position:absolute; z-index:-1; width:420px; height:420px; right:-90px; top:-200px; border:1px solid #ffffff38; border-radius:50%; box-shadow:0 0 0 40px #ffffff0a,0 0 0 90px #ffffff09,0 0 0 140px #ffffff08; }
+.tropi-hero p { color:#d4f4ed; }
+.tropi-hero a { color:#fff; }
+.tropi-kicker { font-size:11px; font-weight:750; letter-spacing:.18em; text-transform:uppercase; }
+.tropi-nav { display:flex; flex-wrap:wrap; gap:8px; padding:12px; background:#fff; border:1px solid #dce7e8; border-radius:16px; }
+.tropi-nav a { padding:9px 13px; border-radius:9px; color:#34565b; font-size:13px; font-weight:650; }
+.tropi-nav a:hover { background:#e2f4ef; color:#075e58; }
+.tropi-metric { border-top:3px solid #0d9488; }
+.tropi-metric strong,.tropi-metric .text-3xl { display:block; margin-top:8px; color:#075e58; font-variant-numeric:tabular-nums; }
+.tropi-agent { display:flex; flex-direction:column; min-height:220px; }
+.tropi-agent h3 { font-size:1.12rem; }
+.tropi-agent a { margin-top:auto; align-self:flex-start; }
+.tropi-agent > p:first-child { color:#087f73; font-weight:700; letter-spacing:.06em; }
+.tropi-login { min-height:100dvh; display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:clamp(24px,5vw,80px); padding:clamp(20px,6vw,90px); max-width:1440px; margin:auto; }
+.tropi-login .tropi-hero { min-height:540px; display:flex; flex-direction:column; justify-content:center; }
+.tropi-login > section:last-child { justify-self:center; }
+@media(max-width:800px){ .tropi-login {grid-template-columns:1fr;} .tropi-login .tropi-hero {min-height:0;} }
+@media(prefers-reduced-motion:reduce){ * {scroll-behavior:auto!important;transition:none!important;} }
