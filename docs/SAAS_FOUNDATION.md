@@ -1,53 +1,57 @@
 # Fundación SaaS — Agentes Tropi
 
-## Alcance implementado
+## Base de datos activa de este repositorio
 
-Esta fase incorpora autenticación SSR, registro, organizaciones, membresías, perfil empresarial, catálogo de 35 agentes, 10 agentes incluidos y 25 premium, y políticas RLS por organización.
+- Proyecto Supabase: **klunder-ai-business** (`lldxwtocjgqyhvwaozji`).
+- URL pública: `https://lldxwtocjgqyhvwaozji.supabase.co`.
+- Cuenta conectada: **yami**.
+- Es un proyecto separado de la base de datos original de Tropicaña.
+- La base ya tenía un esquema SaaS, funciones RPC y migraciones; **no** debe inicializarse con el bootstrap alternativo.
 
-**No conecta ni migra la base de datos anterior de Tropicaña.** Las migraciones están destinadas exclusivamente a un proyecto Supabase nuevo e independiente. No ejecutarlas sobre la base productiva original.
+## Migraciones
 
-## Variables de entorno
+El directorio `supabase/migrations/` reproduce las versiones aplicadas a **klunder-ai-business**:
+`20261113180000`, `20261113181000`, `20261114014556`,
+`20261115090000`, `20261115091000`, `20261115092000`,
+`20261205155337`.
 
-Configurar en local y en el entorno de despliegue:
+Las seis primeras se recuperaron del historial de migraciones **ya aplicadas**. La séptima es la migración nueva `adapt_klunder_ai_business_phase1`, aplicada y verificada el 5 de diciembre de 2026.
 
-- `NEXT_PUBLIC_SUPABASE_URL`: URL del proyecto Supabase NUEVO.
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: publishable/anon key del proyecto nuevo.
+Los archivos antiguos que daban por supuesta otra estructura se preservaron en
+`supabase/reference/fresh_schema_only/` para consulta histórica, **fuera de la ruta ejecutable**.
 
-No usar claves `service_role` en el navegador ni en variables `NEXT_PUBLIC_*`. Las credenciales de proveedores se configuran como secretos server-side y por organización en una fase posterior.
+**No ejecutar el bootstrap alternativo contra este proyecto**. No usar la base original de Tropicaña.
 
-## Configuración inicial de Supabase
+## Esquema y permisos
 
-1. Crear un proyecto Supabase independiente para Agentes Tropi SaaS.
-2. Aplicar en orden los archivos de `supabase/migrations/` desde el SQL Editor o Supabase CLI.
-3. En Authentication > URL Configuration, configurar el Site URL del despliegue y permitir `/auth/callback`.
-4. Mantener habilitada la confirmación de correo antes de abrir el registro al público.
-5. Configurar las dos variables públicas en Vercel y local.
-6. Si el proyecto tiene deshabilitada la exposición automática de tablas nuevas, habilitar explícitamente las tablas SaaS necesarias en Data API y conservar los GRANT/RLS de las migraciones.
-7. Probar alta y confirmación con una cuenta de prueba. El trigger crea perfil, organización, membresía owner, perfil empresarial y los diez permisos incluidos.
+- `organizations`: organizaciones ya existentes en el esquema original del proyecto Supabase.
+- `organization_members`: roles **owner**, **admin**, **worker** (colaborador).
+- `profiles`: metadatos de cuenta, generados mediante trigger de autenticación.
+- `business_profiles`: perfil específico de empresa, modificable solo por owner/admin.
+- `agent_catalog`: 35 agentes SaaS con `external_code`, `tier` y `module`; 10 incluidos y 25 premium. Otros dos registros preexistentes siguen intactos.
+- `organization_agent_entitlements`: autorizaciones de acceso, de solo lectura para el cliente y aisladas mediante RLS.
+- `agent_runs` y `usage_events`: existentes; la nueva clave foránea compuesta impide registrar consumo de otra organización.
 
-## Modelo de acceso
+La creación de empresa se realiza con `public.create_organization`, que comprueba `auth.uid()` y agrega la membresía owner. Un trigger instala perfil empresarial y diez accesos incluidos. La autenticación crea el perfil de usuario, pero no crea automáticamente una empresa.
 
-- Cada cuenta nueva recibe una organización propia.
-- La pertenencia se registra en `organization_members`.
-- La pertenencia y los roles se verifican mediante funciones SQL del esquema privado `private`.
-- Las tablas SaaS tienen RLS activado.
-- Los usuarios no pueden asignarse roles, alterar el plan o concederse agentes premium desde el cliente.
-- Los diez agentes incluidos se asignan al crear la organización.
-- Los otros 25 agentes requieren una compra individual o una suscripción válida, que se conectará en la fase de billing.
+El panel utiliza el **cliente SSR de la sesión** sujeto a RLS, no una clave de servicio. El panel anterior `/admin` permanece aislado mediante redirección a `/workspace`. Los agentes beta **no ejecutan IA**; el motor es una fase posterior.
 
-## Pendientes deliberados
+## Configuración
 
-- Ejecutar migraciones y pruebas RLS en un proyecto Supabase de staging.
-- Completar el aislamiento de los módulos legacy (leads, conversaciones, media y métricas) antes de conectarlos a tablas por organización.
-- Implementar API/worker server-side para ejecutar agentes y validar cuotas.
-- Implementar Stripe Checkout, webhooks y revocación de entitlement.
-- Conectar redes sociales mediante OAuth por organización.
-- Implementar publicación programada, aprobaciones y registros de auditoría.
-- Generar y versionar el lockfile npm después de instalar dependencias y ejecutar el build en CI.
+`NEXT_PUBLIC_SUPABASE_URL=https://lldxwtocjgqyhvwaozji.supabase.co`
 
+`NEXT_PUBLIC_SUPABASE_ANON_KEY=` clave pública **publishable** habilitada del mismo proyecto, obtenida en Supabase y configurada solo en `.env.local` o variables de despliegue. Nunca usar la clave `service_role` en variables públicas.
 
-## Endurecimiento de permisos del navegador
+Configurar en Supabase Auth la URL de sitio y permitir `/auth/callback` en desarrollo/despliegue; mantener confirmación por correo. Las invitaciones a usuarios aún no registrados corresponden a la Fase 2.
 
-La migración `20261205000100_least_privilege_browser_grants.sql` elimina los grants amplios para `anon` y `authenticated` y vuelve a conceder solo las operaciones necesarias. En particular, el navegador solo puede solicitar ejecuciones escribiendo `organization_id`, `user_id`, `agent_id` e `input`; no puede escribir estado, salida, proveedor, modelo, tokens, coste ni timestamps de finalización. Las membresías, los entitlements, el catálogo y el ledger son superficies de solo lectura para el navegador.
+## Pruebas completadas
 
-Esta migración queda versionada pero **no aplicada**. Antes de ejecutarla en el nuevo proyecto Supabase deben verificarse las políticas RLS existentes, el acceso server-side y las pruebas de aislamiento entre organizaciones.
+Pruebas SQL transaccionales exitosas y revertidas:
+1. Creación de empresas y asignación de perfil/10 permisos incluidos.
+2. Rechazo de referencias de consumo a ejecuciones de otro tenant.
+3. Acceso de usuario A solo a datos A, sin lectura ni escritura en datos B.
+4. RPC autenticada de creación de empresa y rol owner.
+
+**Pendientes:** TypeScript/Next build del código Fase 1 (validación local agrupada al final); pruebas de navegador y flujos reales Auth; revisión final de nueve advertencias de linter heredadas por funciones `SECURITY DEFINER`. No se alteraron ni deshabilitaron funciones RPC anteriores sin reemplazo y análisis de permisos.
+
+No hay migraciones pendientes de aplicar para la Fase 1 en este proyecto.
