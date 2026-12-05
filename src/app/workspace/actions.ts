@@ -42,10 +42,12 @@ export async function saveBusinessProfile(formData: FormData) {
       redirect('/workspace?org=' + organizationId + '&error=website');
     }
   }
-  const { error } = await supabase.from('business_profiles')
+  const { data: updated, error } = await supabase.from('business_profiles')
     .update({ business_name: businessName, industry, description, website_url: websiteUrl || null })
-    .eq('organization_id', organizationId);
-  if (error) redirect('/workspace?org=' + organizationId + '&error=save');
+    .eq('organization_id', organizationId)
+    .select('organization_id').maybeSingle();
+  // RLS can silently update zero rows for suspended organizations.
+  if (error || !updated) redirect('/workspace?org=' + organizationId + '&error=save');
   revalidatePath('/workspace');
   redirect('/workspace?org=' + organizationId + '&saved=1');
 }
