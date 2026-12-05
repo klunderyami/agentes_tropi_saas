@@ -2,7 +2,7 @@
 import { useActionState, useState } from 'react';
 import { runAgentAction, type RunState } from './actions';
 
-export function AgentForm({ org, agent, initialKey }: { org: string; agent: string; initialKey: string }) {
+export function AgentForm({ org, agent, initialKey, sources = [] }: { org: string; agent: string; initialKey: string; sources?: {id:string;label:string}[] }) {
   const [key, setKey] = useState(initialKey);
   const [state, action, pending] = useActionState<RunState, FormData>(async (previous, form) => {
     const next = await runAgentAction(previous, form);
@@ -17,6 +17,9 @@ export function AgentForm({ org, agent, initialKey }: { org: string; agent: stri
       <label className="block font-semibold">¿Qué necesitas que haga el agente?
         <textarea name="request" required maxLength={8000} rows={6} disabled={pending} className="mt-2 w-full rounded border p-3" placeholder="Describe tu objetivo y los datos relevantes. No incluyas contraseñas ni secretos." />
       </label>
+      {sources.length>0&&<label className="block">Colaborar con otro agente (opcional)
+        <select name="source_run" className="mt-2 w-full rounded border p-2"><option value="">Sin colaboración</option>{sources.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select>
+      </label>}
       <p className="text-sm">La solicitud y el contexto comercial se procesarán mediante el proveedor de IA y quedarán registrados en tu empresa.</p>
       <button disabled={pending} className="rounded bg-brand-green px-5 py-3 text-white disabled:opacity-50">{pending ? 'Procesando…' : 'Ejecutar agente'}</button>
     </form>
