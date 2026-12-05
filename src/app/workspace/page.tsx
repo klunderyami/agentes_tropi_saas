@@ -84,7 +84,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     <header className="rounded-2xl bg-brand-green p-6 text-white">
       <p className="text-sm uppercase">Agentes Tropi SaaS · {membership.role}</p>
       <h1 className="text-3xl font-bold">{organization.name}</h1>
-      <p className="text-sm">Empresa: {organization.status}. Los agentes aún no tienen motor de ejecución.</p>
+      <p className="text-sm">Empresa: {organization.status}. Motor de ejecución en beta.</p>
     </header>
     {platformAdmin === true && <Link href="/platform" className="inline-block rounded border px-4 py-2">Administración global</Link>}
     <nav aria-label="Organizaciones" className="flex flex-wrap gap-2">
@@ -123,12 +123,13 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     </section>
     <section className="space-y-3">
       <h2 className="text-xl font-bold">Catálogo de agentes</h2>
-      <p className="text-sm">Catálogo real de Supabase. Los permisos no representan ejecuciones de IA operativas.</p>
+      <p className="text-sm">Selecciona un agente con permiso vigente. La ejecución requiere un proveedor IA configurado.</p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{agents.map(agent=><article key={agent.key} className="card space-y-2 p-5">
         <p className="text-xs uppercase">{agent.module} · {agent.tier}</p>
         <h3 className="font-bold">{agent.name}</h3><p className="text-sm">{agent.description}</p>
         <p className="text-xs">{agent.external_code}</p>
         <p className="text-sm font-semibold">{permitted.has(agent.key)?'Permiso asignado':'Sin permiso'} · {agent.status==='active'?'Activo en catálogo':'Beta'}</p>
+      {permitted.has(agent.key) && <Link className="inline-block rounded border px-3 py-2 text-sm" href={'/workspace/agents/'+agent.key+'?org='+selectedId}>Abrir agente</Link>}
       </article>)}</div>
     </section>
     <section className="grid gap-4 md:grid-cols-2">
