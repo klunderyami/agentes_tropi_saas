@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { redirect, notFound } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -18,33 +19,121 @@ async function changeStatus(form: FormData) {
   const client = await requirePlatformAdmin();
   const id = String(form.get('organization_id') ?? '');
   const status = String(form.get('status') ?? '');
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !['active','pending','suspended'].includes(status)) throw new Error('Solicitud inválida.');
-  const { error } = await client.rpc('set_organization_status', { target_organization_id: id, new_status: status });
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !['active','pending','suspended'].includes(status)) {
+    throw new Error('Solicitud inválida.');
+  }
+  const { error } = await client.rpc('set_organization_status', {
+    target_organization_id: id, new_status: status,
+  });
   if (error) throw new Error('No fue posible cambiar el estado.');
   revalidatePath('/platform');
+  revalidatePath('/workspace');
 }
+
+type PlatformUser = {
+  user_id: string;
+  email: string;
+  confirmed: boolean;
+  created_at: string;
+  organization_count: number;
+};
 
 export default async function PlatformPage() {
   const client = await requirePlatformAdmin();
-  const { data, error } = await client.from('organizations').select('id,name,status').order('name');
-  return (
-    <main className="mx-auto max-w-5xl space-y-6 p-6">
-      <a href="/workspace" className="text-sm underline">Volver a mi empresa</a>
-      <h1 className="text-3xl font-bold">Administración de plataforma</h1>
-      <p>Gestión de empresas del SaaS. Los cambios de estado se registran en auditoría.</p>
-      {error ? <p role="alert">No fue posible consultar las empresas.</p> : (data ?? []).map(org => (
-        <section key={org.id} className="rounded-xl border bg-white p-4">
-          <h2 className="font-semibold">{org.name}</h2>
-          <p className="text-sm">Estado actual: {org.status}</p>
-          <form action={changeStatus} className="mt-3 flex flex-wrap gap-3">
+  const [organizations, users, audits, agents, runs, consumption] = await Promise.all([
+    client.from('organizations').select('id,name,status').order('name'),
+    client.rpc('list_platform_users'),
+    client.from('audit_events')
+      .select('id,organization_id,actor_user_id,action,entity_type,entity_id,created_at')
+      .order('created_at',{ascending:false}).limit(30),
+    client.from('agent_catalog').select('key', { count: 'exact', head: true }).not('external_code','is',null),
+    client.from('agent_runs').select('id', { count: 'exact', head: true }),
+    client.from('usage_events').select('id', { count: 'exact', head: true }),
+  ]);
+
+  if (organizations.error || users.error || audits.error || agents.error || runs.error || consumption.error) {
+    return <main className="mx-auto max-w-5xl p-6">
+      <h1 className="text-2xl font-bold">Administración global</h1>
+      <p role="alert" className="mt-4">No fue posible consultar todos los registros. Revisa las migraciones de la Fase 2.</p>
+      <Link href="/workspace" className="mt-4 inline-block underline">Volver a mi empresa</Link>
+    </main>;
+  }
+
+  const organizationRows = organizations.data ?? [];
+  const userRows = (users.data ?? []) as PlatformUser[];
+  const auditRows = audits.data ?? [];
+  const companyNames = new Map(organizationRows.map(o => [o.id, o.name]));
+  return <main className="mx-auto max-w-7xl space-y-8 p-6 md:p-8">
+    <header className="space-y-2">
+      <Link href="/workspace" className="text-sm underline">Volver a mi empresa</Link>
+      <h1 className="text-3xl font-bold">Administración global · Agentes Tropi SaaS</h1>
+      <p className="text-sm text-stone-600">
+        Exclusivo de la superadministradora. Consulta empresas, cuentas y auditoría.
+        Los estados se aplican mediante controles de autorización en Supabase.
+      </p>
+    </header>
+    <section aria-label="Indicadores globales" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {[
+        { label: 'Empresas', value: organizationRows.length },
+        { label: 'Cuentas', value: userRows.length },
+        { label: 'Agentes en catálogo', value: agents.count ?? 0 },
+        { label: 'Ejecuciones', value: runs.count ?? 0 },
+        { label: 'Eventos de consumo', value: consumption.count ?? 0 },
+      ].map(stat => <article key={stat.label} className="card p-5">
+        <p className="text-xs text-stone-600">{stat.label}</p>
+        <p className="text-3xl font-bold">{stat.value}</p>
+      </article>)}
+    </section>
+
+    <section className="space-y-3">
+      <h2 className="text-xl font-bold">Empresas y control de acceso</h2>
+      <p className="text-sm text-stone-600">Una empresa suspendida conserva sus datos, pero pierde acceso operativo hasta que vuelvas a activarla.</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {organizationRows.map(org => <article key={org.id} className="card space-y-3 p-5">
+          <h3 className="font-semibold">{org.name}</h3>
+          <p className="text-sm">Estado: <strong>{org.status}</strong></p>
+          <p className="break-all text-xs text-stone-500">{org.id}</p>
+          <form action={changeStatus} className="flex flex-wrap gap-2">
             <input type="hidden" name="organization_id" value={org.id} />
-            <select name="status" defaultValue={org.status} className="rounded border p-2" aria-label="Nuevo estado">
-              <option value="active">Activa</option><option value="pending">Pendiente</option><option value="suspended">Suspendida</option>
+            <select name="status" defaultValue={org.status} className="rounded border p-2" aria-label={'Estado de ' + org.name}>
+              <option value="active">Activa</option>
+              <option value="pending">Pendiente</option>
+              <option value="suspended">Suspendida</option>
             </select>
             <button className="rounded bg-brand-green px-4 py-2 text-white">Guardar estado</button>
           </form>
-        </section>
-      ))}
-    </main>
-  );
+        </article>)}
+      </div>
+    </section>
+
+    <section className="card space-y-3 p-5">
+      <h2 className="text-xl font-bold">Usuarios registrados</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[580px] text-left text-sm">
+          <thead><tr className="border-b"><th className="p-2">Correo</th><th className="p-2">Verificación</th><th className="p-2">Empresas</th><th className="p-2">Alta</th></tr></thead>
+          <tbody>{userRows.map(u => <tr key={u.user_id} className="border-b">
+            <td className="p-2">{u.email}</td>
+            <td className="p-2">{u.confirmed ? 'Confirmado' : 'Pendiente'}</td>
+            <td className="p-2">{u.organization_count}</td>
+            <td className="p-2">{new Date(u.created_at).toLocaleDateString('es-MX')}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <section className="card space-y-3 p-5">
+      <h2 className="text-xl font-bold">Auditoría de operaciones</h2>
+      <p className="text-sm text-stone-600">Últimos 30 eventos registrados por las funciones empresariales y administrativas.</p>
+      {auditRows.length === 0 ? <p className="text-sm">Todavía no hay eventos registrados.</p> :
+        <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm">
+          <thead><tr className="border-b"><th className="p-2">Fecha</th><th className="p-2">Operación</th><th className="p-2">Empresa</th><th className="p-2">Usuario</th></tr></thead>
+          <tbody>{auditRows.map(event => <tr key={event.id} className="border-b">
+            <td className="whitespace-nowrap p-2">{new Date(event.created_at).toLocaleString('es-MX')}</td>
+            <td className="p-2">{event.action}</td>
+            <td className="p-2">{event.organization_id ? companyNames.get(event.organization_id) ?? event.organization_id : 'Plataforma'}</td>
+            <td className="break-all p-2 text-xs">{event.actor_user_id ?? 'Sistema'}</td>
+          </tr>)}</tbody>
+        </table></div>}
+    </section>
+  </main>;
 }
