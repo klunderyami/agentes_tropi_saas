@@ -36,6 +36,7 @@ export function parseWhatsAppWebhook(payload: unknown): IncomingMessage[] {
       if(typeof phoneNumberId!=='string'||!/^\d{5,30}$/.test(phoneNumberId)) throw new Error('INVALID_WHATSAPP_PHONE');
       for(const rawMessage of value.messages){
         const message=object(rawMessage);
+        if (!message) throw new Error('INVALID_WHATSAPP_MESSAGE');
         const timestamp=message?.timestamp;
         const type=message?.type;
         const id=message?.id;
