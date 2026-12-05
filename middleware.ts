@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const isPublic = pathname.startsWith('/login') || pathname.startsWith('/auth');
+  const isPublic = pathname === '/login' || pathname === '/auth/callback' || pathname === '/auth/signout';
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) {
@@ -28,7 +28,11 @@ export async function middleware(request: NextRequest) {
     target.searchParams.set('next', pathname);
     return NextResponse.redirect(target);
   }
-  if (user && pathname === '/login') return NextResponse.redirect(new URL('/workspace', request.url));
+  if (user && (pathname === '/login' || pathname === '/admin' || pathname.startsWith('/admin/'))) {
+    const target = NextResponse.redirect(new URL('/workspace', request.url));
+    response.cookies.getAll().forEach(cookie => target.cookies.set(cookie));
+    return target;
+  }
   return response;
 }
 
