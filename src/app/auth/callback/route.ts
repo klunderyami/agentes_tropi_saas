@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return NextResponse.redirect(new URL('/login?setup=supabase', request.url));
 
-  const response = NextResponse.redirect(new URL('/admin', request.url));
+  const response = NextResponse.redirect(new URL(request.nextUrl.searchParams.get('type') === 'recovery' ? '/auth/reset-password' : '/workspace', request.url));
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll: () => request.cookies.getAll(),
