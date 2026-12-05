@@ -33,6 +33,10 @@ export default function LoginPage() {
           options: { emailRedirectTo: window.location.origin + '/auth/callback' },
         });
         if (error) throw error;
+        if (data.session) {
+          window.location.assign('/workspace');
+          return;
+        }
         setMessage(data.session
           ? 'Cuenta creada. Puedes crear tu empresa al entrar.'
           : 'Registro recibido. Confirma tu correo para activar tu espacio de trabajo.');
