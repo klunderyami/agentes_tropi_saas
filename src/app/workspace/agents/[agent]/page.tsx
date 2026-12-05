@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { randomUUID } from 'node:crypto';
 import { redirect, notFound } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { supportsWhatsAppDraft } from '@/lib/agents/whatsapp-context';
 import { AgentForm } from '../AgentForm';
 import { configureAgent } from '../configure';
 import { normalizeCustomization } from '@/lib/agents/customization';
@@ -38,6 +39,8 @@ export default async function AgentPage({params,searchParams}:{params:Promise<{a
     const source=sourceAgents.data?.find(a=>a.id===run.organization_agent_id&&a.agent_key!==agent&&validKeys.has(a.agent_key));
     return source?[{id:run.id,label:(source.display_name||source.agent_key)+' · '+new Date(run.created_at).toLocaleString('es-MX')}]:[];
   });
+  const conversationRows=allowed&&supportsWhatsAppDraft(agent)?await db.from('whatsapp_conversations').select('id,contact_wa_id,last_message_at').eq('organization_id',org).order('last_message_at',{ascending:false}).limit(50):null;
+  const conversations=(conversationRows?.data??[]).map(c=>({id:c.id,label:c.contact_wa_id+' · '+new Date(c.last_message_at).toLocaleString('es-MX')}));
   return <main className="mx-auto max-w-4xl space-y-6 p-6">
     <Link href={'/workspace?org='+org}>← Volver al espacio empresarial</Link>
     <header><p>{organization.data.name} · {catalog.data.tier}</p><h1 className="text-3xl font-bold">{catalog.data.name}</h1><p>{catalog.data.description}</p></header>
@@ -54,7 +57,7 @@ export default async function AgentPage({params,searchParams}:{params:Promise<{a
         <button className="rounded bg-brand-green px-4 py-2 text-white">Guardar configuración</button>
       </form>
     </details>}
-    {allowed?<AgentForm org={org} agent={agent} initialKey={randomUUID()} sources={sources}/>:<p className="card p-5">Agente sin permiso vigente o desactivado.</p>}
+    {allowed?<AgentForm org={org} agent={agent} initialKey={randomUUID()} sources={sources} conversations={conversations}/>:<p className="card p-5">Agente sin permiso vigente o desactivado.</p>}
     <section className="space-y-3"><h2 className="text-xl font-bold">Historial de ejecuciones</h2>
       {history?.error?<p>No se pudo cargar el historial.</p>:history?.data?.length?history.data.map(r=><details key={r.id} className="card p-4"><summary>{r.status} · {new Date(r.created_at).toLocaleString('es-MX')}</summary><p className="whitespace-pre-wrap break-words">{typeof r.input?.request==='string'?r.input.request:''}</p><p className="whitespace-pre-wrap break-words">{typeof r.output?.text==='string'?r.output.text:''}</p><p className="text-xs">Tokens: {r.tokens_input??'No informado'} / {r.tokens_output??'No informado'}</p></details>):<p>Sin ejecuciones registradas.</p>}
     </section>
