@@ -28,7 +28,7 @@ export async function middleware(request: NextRequest) {
     target.searchParams.set('next', pathname);
     return NextResponse.redirect(target);
   }
-  if (user && pathname === '/login') return NextResponse.redirect(new URL('/admin', request.url));
+  if (user && pathname === '/login') return NextResponse.redirect(new URL('/workspace', request.url));
   return response;
 }
 
