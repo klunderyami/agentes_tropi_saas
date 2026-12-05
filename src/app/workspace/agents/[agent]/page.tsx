@@ -28,6 +28,16 @@ export default async function AgentPage({params,searchParams}:{params:Promise<{a
   const allowed=entitled&&instance.data?.enabled!==false;
   const custom=normalizeCustomization(instance.data?.configuration);
   const history=instance.data?await db.from('agent_runs').select('id,status,created_at,input,output,tokens_input,tokens_output').eq('organization_id',org).eq('organization_agent_id',instance.data.id).order('created_at',{ascending:false}).limit(20):null;
+  const [sourceRuns,sourceAgents,sourcePermissions]=await Promise.all([
+    db.from('agent_runs').select('id,organization_agent_id,created_at').eq('organization_id',org).eq('status','succeeded').order('created_at',{ascending:false}).limit(30),
+    db.from('organization_agents').select('id,agent_key,display_name').eq('organization_id',org).eq('enabled',true),
+    db.from('organization_agent_entitlements').select('agent_key,starts_at,expires_at').eq('organization_id',org)
+  ]);
+  const validKeys=new Set((sourcePermissions.data??[]).filter(e=>Date.parse(e.starts_at)<=Date.now()&&(!e.expires_at||Date.parse(e.expires_at)>Date.now())).map(e=>e.agent_key));
+  const sources=(sourceRuns.data??[]).flatMap(run=>{
+    const source=sourceAgents.data?.find(a=>a.id===run.organization_agent_id&&a.agent_key!==agent&&validKeys.has(a.agent_key));
+    return source?[{id:run.id,label:(source.display_name||source.agent_key)+' · '+new Date(run.created_at).toLocaleString('es-MX')}]:[];
+  });
   return <main className="mx-auto max-w-4xl space-y-6 p-6">
     <Link href={'/workspace?org='+org}>← Volver al espacio empresarial</Link>
     <header><p>{organization.data.name} · {catalog.data.tier}</p><h1 className="text-3xl font-bold">{catalog.data.name}</h1><p>{catalog.data.description}</p></header>
@@ -44,7 +54,7 @@ export default async function AgentPage({params,searchParams}:{params:Promise<{a
         <button className="rounded bg-brand-green px-4 py-2 text-white">Guardar configuración</button>
       </form>
     </details>}
-    {allowed?<AgentForm org={org} agent={agent} initialKey={randomUUID()}/>:<p className="card p-5">Agente sin permiso vigente o desactivado.</p>}
+    {allowed?<AgentForm org={org} agent={agent} initialKey={randomUUID()} sources={sources}/>:<p className="card p-5">Agente sin permiso vigente o desactivado.</p>}
     <section className="space-y-3"><h2 className="text-xl font-bold">Historial de ejecuciones</h2>
       {history?.error?<p>No se pudo cargar el historial.</p>:history?.data?.length?history.data.map(r=><details key={r.id} className="card p-4"><summary>{r.status} · {new Date(r.created_at).toLocaleString('es-MX')}</summary><p className="whitespace-pre-wrap break-words">{typeof r.input?.request==='string'?r.input.request:''}</p><p className="whitespace-pre-wrap break-words">{typeof r.output?.text==='string'?r.output.text:''}</p><p className="text-xs">Tokens: {r.tokens_input??'No informado'} / {r.tokens_output??'No informado'}</p></details>):<p>Sin ejecuciones registradas.</p>}
     </section>
