@@ -12,7 +12,10 @@ export default function LoginPage() {
   const [setupRequired, setSetupRequired] = useState(false);
 
   useEffect(() => {
-    setSetupRequired(new URLSearchParams(window.location.search).get('setup') === 'supabase');
+    const params = new URLSearchParams(window.location.search);
+    setSetupRequired(params.get('setup') === 'supabase');
+    if (params.get('reset') === 'success') setMessage('Contraseña actualizada. Inicia sesión con la nueva contraseña.');
+    if (params.get('error') === 'confirmation_failed') setMessage('El enlace de confirmación no es válido o ya venció. Solicita uno nuevo.');
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -32,7 +35,7 @@ export default function LoginPage() {
         setMessage('Si existe una cuenta, recibirás instrucciones para recuperar tu contraseña.');
       } else if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
-          email,
+          email: email.trim().toLowerCase(),
           password,
           options: { emailRedirectTo: window.location.origin + '/auth/callback' },
         });
@@ -45,7 +48,7 @@ export default function LoginPage() {
           ? 'Cuenta creada. Puedes crear tu empresa al entrar.'
           : 'Registro recibido. Confirma tu correo para activar tu espacio de trabajo.');
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
         if (error) throw error;
         const requested = new URLSearchParams(window.location.search).get('next') || '/workspace';
         window.location.assign(requested === '/workspace' ? requested : '/workspace');
@@ -72,8 +75,9 @@ export default function LoginPage() {
             <input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 outline-none focus:border-brand-green" />
           </label>
           {mode !== 'recovery' && <label className="block text-sm font-medium text-stone-700">Contraseña
-            <input type="password" required minLength={8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 outline-none focus:border-brand-green" />
+            <input type="password" required minLength={mode === 'signup' ? 12 : 8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2.5 outline-none focus:border-brand-green" />
           </label>}
+          {mode === 'signup' && <p className="text-xs text-stone-600">La contraseña debe tener al menos 12 caracteres. Verifica tu correo antes de acceder.</p>}
           <button disabled={busy || !isSupabaseConfigured} className="w-full rounded-lg bg-brand-green px-4 py-3 font-semibold text-white hover:bg-brand-greenDarker disabled:opacity-50">
             {busy ? 'Procesando…' : mode === 'recovery' ? 'Enviar instrucciones' : mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}
           </button>
