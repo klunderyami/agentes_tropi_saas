@@ -26,7 +26,9 @@ export async function middleware(request: NextRequest) {
   if (!user && !isPublic) {
     const target = new URL('/login', request.url);
     target.searchParams.set('next', pathname);
-    return NextResponse.redirect(target);
+    const destination = NextResponse.redirect(target);
+    response.cookies.getAll().forEach(cookie => destination.cookies.set(cookie));
+    return destination;
   }
   if (user && (pathname === '/login' || pathname === '/admin' || pathname.startsWith('/admin/'))) {
     const target = NextResponse.redirect(new URL('/workspace', request.url));
