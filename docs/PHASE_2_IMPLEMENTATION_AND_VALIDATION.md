@@ -38,6 +38,8 @@ Las migraciones aplicadas en Supabase se sincronizaron bajo `supabase/migrations
 
 ## Verificación ejecutada en Supabase
 
+Prueba SQL transaccional repetible: [`supabase/tests/phase2_tenant_security.sql`](../supabase/tests/phase2_tenant_security.sql). Se ejecutó contra el proyecto conectado y devolvió `PASS: verified invitation, membership, suspension and rollback`.
+
 - Miembro activo: lee su organización y sus permisos.
 - Miembro suspendido: no lee perfil ni entitlements; sí puede identificar que su empresa está suspendida.
 - Superadministradora: conserva consulta global incluso cuando una empresa está suspendida.
