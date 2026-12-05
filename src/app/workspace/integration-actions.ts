@@ -2,13 +2,13 @@
 import { createClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { findIntegration } from '@/lib/integrations/catalog';
-import { verifyWhatsApp } from '@/lib/integrations/whatsapp';
+import { verifyIntegration, verifiableProviders } from '@/lib/integrations/verify';
 import { encryptCredentials, decryptCredentials } from '@/lib/integrations/crypto';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 
 export async function mutateIntegration(form: FormData) {
-  const org=String(form.get('org')??'');
+  const org=String(form.get('org')??'').toLowerCase();
   const provider=findIntegration(String(form.get('provider')??''));
   if(!provider||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(org)) throw new Error('INVALID_REQUEST');
   const session=await createSupabaseServerClient();
@@ -20,13 +20,13 @@ export async function mutateIntegration(form: FormData) {
     const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
     if(!url||!key) throw new Error('NOT_CONFIGURED');
     const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
-    if(form.get('operation')==='verify' && provider.key==='whatsapp'){
+    if(form.get('operation')==='verify' && verifiableProviders.some(p=>p===provider.key)){
       const {data,error}=await db.rpc('load_integration_for_verification',{p_actor:user.id,p_org:org,p_provider:provider.key}).single();
       if(error||!data) throw new Error('VERIFICATION_UNAVAILABLE');
       const row=data as {settings:Record<string,string>;ciphertext:string;revision:string};
       let verified=false;
       try {
-        await verifyWhatsApp(row.settings,decryptCredentials(org,provider.key,row.ciphertext));
+        await verifyIntegration(provider.key,row.settings,decryptCredentials(org,provider.key,row.ciphertext));
         verified=true;
       } catch { verified=false; }
       const result=await db.rpc('finish_integration_verification',{p_actor:user.id,p_org:org,p_provider:provider.key,p_revision:row.revision,p_verified:verified});
