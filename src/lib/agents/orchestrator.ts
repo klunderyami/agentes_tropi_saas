@@ -3,12 +3,13 @@ import { createClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { agentInstructions, buildAgentMessages } from './instructions';
 import { runWorkersAI } from './provider';
+import { normalizeCustomization, boundedHistory } from './customization';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function executeManualAgent(org: string, agent: string, request: string, key: string) {
   request = request.trim();
-  if (!uuid.test(org) || !uuid.test(key) || !Object.hasOwn(agentInstructions, agent) || !request || request.length > 8000) throw new Error('INVALID_REQUEST');
+  if (!uuid.test(org) || !uuid.test(key) || !Object.prototype.hasOwnProperty.call(agentInstructions, agent) || !request || request.length > 8000) throw new Error('INVALID_REQUEST');
   const session = await createSupabaseServerClient();
   const { data: { user }, error: authError } = await session.auth.getUser();
   if (authError || !user) throw new Error('AUTH_REQUIRED');
@@ -24,7 +25,13 @@ export async function executeManualAgent(org: string, agent: string, request: st
     if (error || !profile) throw new Error('CONTEXT_UNAVAILABLE');
     const context = JSON.stringify(profile);
     if (context.length > 24000) throw new Error('CONTEXT_TOO_LARGE');
-    result = await runWorkersAI(buildAgentMessages(agent, profile, request));
+    const instance = await session.from('organization_agents').select('id,configuration').eq('organization_id',org).eq('agent_key',agent).single();
+    if(instance.error || !instance.data) throw new Error('CONTEXT_UNAVAILABLE');
+    const history = await session.from('agent_runs').select('input,output').eq('organization_id',org).eq('organization_agent_id',instance.data.id).eq('status','succeeded').order('created_at',{ascending:false}).limit(5);
+    if(history.error) throw new Error('CONTEXT_UNAVAILABLE');
+    const customization = normalizeCustomization(instance.data.configuration);
+    const memory = (instance.data.configuration?.memory_enabled === true) ? boundedHistory(history.data ?? []) : [];
+    result = await runWorkersAI(buildAgentMessages(agent, { profile, customization, memory }, request));
   } catch {
     const { error } = await db.from('agent_runs').update({ status: 'failed', error_code: 'EXECUTION_FAILED', finished_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', runId).eq('organization_id', org).eq('status', 'running');
     if (error) throw new Error('RUN_PERSISTENCE_FAILED');
