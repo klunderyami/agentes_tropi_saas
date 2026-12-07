@@ -67,7 +67,7 @@ export default async function PlatformPage() {
   const userRows = (users.data ?? []) as PlatformUser[];
   const auditRows = audits.data ?? [];
   const companyNames = new Map<string, string>(organizationRows.map(o => [o.id, o.name] as [string, string]));
-  return <main className="mx-auto max-w-7xl space-y-8 p-6 md:p-8">
+  return <div className="tropi-shell"><aside className="tropi-sidebar"><Link href="/" className="tropi-brand">✦ Tropi Intelligence<span>AI SUITE</span></Link><nav className="tropi-nav" aria-label="Secciones"><a href="#companies">Empresas</a><a href="#users">Usuarios</a><a href="#audit">Auditoría</a></nav><Link href="/workspace" className="tropi-side-link">Espacio empresarial</Link><form action="/auth/signout" method="post"><button className="tropi-side-link">Cerrar sesión</button></form></aside><main className="min-w-0 space-y-8 p-5 md:p-8">
     <header className="tropi-hero space-y-3"><p className="tropi-kicker">Tropi Intelligence · Control exclusivo</p>
       <Link href="/workspace" className="text-sm underline">Volver a mi empresa</Link>
       <h1 className="text-3xl font-bold">Centro de mando global</h1>
@@ -76,7 +76,6 @@ export default async function PlatformPage() {
         Los estados se aplican mediante controles de autorización en Supabase.
       </p>
     </header>
-    <nav className="tropi-nav" aria-label="Secciones"><a href="#companies">Empresas</a><a href="#users">Usuarios</a><a href="#audit">Auditoría</a></nav>
     <section aria-label="Indicadores globales" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       {[
         { label: 'Empresas', value: organizationRows.length },
@@ -141,5 +140,5 @@ export default async function PlatformPage() {
           </tr>)}</tbody>
         </table></div>}
     </section>
-  </main>;
+  </main></div>;
 }
