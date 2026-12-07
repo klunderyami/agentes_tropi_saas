@@ -8,7 +8,7 @@ import { PendingInvitations, type PendingInvitation } from './PendingInvitations
 
 export const dynamic = 'force-dynamic';
 
-type Params = { org?: string; saved?: string; error?: string; members?: string; integration?: string };
+type Params = { q?: string; module?: string; access?: string; org?: string; saved?: string; error?: string; members?: string; integration?: string };
 const errors: Record<string,string> = {
   organization: 'No se pudo crear la empresa. Comprueba si ya tienes una organización como propietario.',
   forbidden: 'No tienes permisos para esta acción.',
@@ -82,6 +82,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     .filter(e=>Date.parse(e.starts_at)<=now && (!e.expires_at||Date.parse(e.expires_at)>now))
     .map(e=>e.agent_key));
   const agents=catalog.data??[];
+  const query=(params.q??'').slice(0,120).toLocaleLowerCase('es');
+  const modules=Array.from(new Set(agents.map(a=>a.module).filter(Boolean)));
+  const filtered=agents.filter(a=>(!query || [a.name,a.description,a.external_code].join(' ').toLocaleLowerCase('es').includes(query)) && (!params.module || a.module===params.module) && (params.access!=='available' || permitted.has(a.key)));
   return <main className="mx-auto max-w-7xl space-y-8 p-6 md:p-8">
     <header className="tropi-hero">
       <p className="tropi-kicker">Tropi Intelligence · Espacio empresarial · {membership.role}</p>
@@ -127,7 +130,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     <section id="agents" className="space-y-3">
       <h2 className="text-xl font-bold">Catálogo de agentes</h2>
       <p className="text-sm">Selecciona un agente con permiso vigente. La ejecución requiere un proveedor IA configurado.</p>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{agents.map(agent=><article key={agent.key} className="card tropi-agent space-y-2 p-5">
+      <form method="get" action="/workspace#agents" className="card grid gap-3 p-4 md:grid-cols-4"><input type="hidden" name="org" value={selectedId}/><input name="q" aria-label="Buscar agentes" placeholder="Buscar por nombre o especialidad" defaultValue={params.q??''} maxLength={120} className="border p-3"/><select name="module" aria-label="Especialidad" defaultValue={params.module??''} className="border p-3"><option value="">Todas las especialidades</option>{modules.map(m=><option key={m} value={m}>{m}</option>)}</select><select name="access" aria-label="Disponibilidad" defaultValue={params.access??''} className="border p-3"><option value="">Todos los agentes</option><option value="available">Mis agentes disponibles</option></select><button className="btn-primary justify-center">Filtrar agentes</button></form><p className="text-sm">{filtered.length} de {agents.length} agentes</p><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{filtered.map(agent=><article key={agent.key} className="card tropi-agent space-y-2 p-5">
         <p className="text-xs uppercase">{agent.module} · {agent.tier}</p>
         <h3 className="font-bold">{agent.name}</h3><p className="text-sm">{agent.description}</p>
         <p className="text-xs">{agent.external_code}</p>
