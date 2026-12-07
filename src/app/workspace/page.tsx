@@ -85,14 +85,13 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const query=(params.q??'').slice(0,120).toLocaleLowerCase('es');
   const modules=Array.from(new Set(agents.map(a=>a.module).filter(Boolean)));
   const filtered=agents.filter(a=>(!query || [a.name,a.description,a.external_code].join(' ').toLocaleLowerCase('es').includes(query)) && (!params.module || a.module===params.module) && (params.access!=='available' || permitted.has(a.key)));
-  return <main className="mx-auto max-w-7xl space-y-8 p-6 md:p-8">
+  return <div className="tropi-shell"><aside className="tropi-sidebar"><Link href="/" className="tropi-brand">✦ Tropi Intelligence<span>AI SUITE</span></Link><nav className="tropi-nav" aria-label="Secciones"><a href="#agents">Agentes IA</a><a href="#activity">Actividad</a><a href="#business">Mi empresa</a><a href="#whatsapp-inbox">WhatsApp</a>{editable && <a href="#settings">Configuración</a>}</nav><Link href="/workspace" className="tropi-side-link">Espacio empresarial</Link><form action="/auth/signout" method="post"><button className="tropi-side-link">Cerrar sesión</button></form></aside><main className="min-w-0 space-y-8 p-5 md:p-8">
     <header className="tropi-hero">
       <p className="tropi-kicker">Tropi Intelligence · Espacio empresarial · {membership.role}</p>
       <h1 className="mt-4 text-4xl font-bold md:text-5xl">{organization.name}</h1><p className="mt-3 text-lg">Tu centro de inteligencia empresarial.</p>
       <p className="text-sm">Empresa: {organization.status}. Motor de ejecución en beta.</p>
     </header>
     {platformAdmin === true && <Link href="/platform" className="inline-block rounded border px-4 py-2">Administración global</Link>}
-    <nav className="tropi-nav" aria-label="Secciones"><a href="#agents">Agentes IA</a><a href="#activity">Actividad</a><a href="#business">Mi empresa</a><a href="#whatsapp-inbox">WhatsApp</a>{editable && <a href="#settings">Configuración</a>}</nav>
     <nav aria-label="Organizaciones" className="flex flex-wrap gap-2">
       {organizations.map(org=><Link key={org.id} href={'/workspace?org='+org.id} aria-current={org.id===selectedId?'page':undefined}
         className="rounded-lg border px-3 py-2 text-sm">{org.name}</Link>)}
@@ -158,5 +157,5 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     {editable && <div id="settings"><IntegrationManagement org={selectedId} feedback={params.integration} /></div>}
     {editable && <MemberManagement organizationId={selectedId} actorRole={membership.role} />}
     <form action="/auth/signout" method="post"><button className="rounded border px-4 py-2 text-sm">Cerrar sesión</button></form>
-  </main>;
+  </main></div>;
 }
