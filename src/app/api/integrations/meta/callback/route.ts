@@ -1,3 +1,5 @@
+import { createClient } from '@supabase/supabase-js';
+import { sealMetaSelection } from '@/lib/integrations/meta-pending';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { metaOAuthConfig, readMetaState } from '@/lib/integrations/meta-oauth';
@@ -35,7 +37,18 @@ export async function GET(request: NextRequest) {
     if(request.nextUrl.searchParams.has('error')) return finish('meta_denied');
     const token = await exchangeMetaCode(request.nextUrl.searchParams.get('code') ?? '');
     const {pages} = await discoverMetaPages(token);
-    // Discovery only: do not persist or expose credentials until explicit account selection is implemented.
-    return finish(pages.length ? 'meta_discovered' : 'meta_no_accounts');
+    if (!pages.length) return finish('meta_no_accounts');
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) return finish('meta_failed');
+    const server = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+    const {error:cleanupError} = await server.from('meta_oauth_pending').delete().lt('expires_at',new Date().toISOString());
+    if (cleanupError) return finish('meta_failed');
+    const {error:saveError} = await server.from('meta_oauth_pending').upsert({
+      organization_id:org,user_id:user.id,ciphertext:sealMetaSelection(org,user.id,pages),
+      expires_at:new Date(Date.now()+600000).toISOString()
+    },{onConflict:'organization_id,user_id'});
+    if (saveError) return finish('meta_failed');
+    return finish('meta_discovered');
   } catch { return finish('meta_failed'); }
 }
