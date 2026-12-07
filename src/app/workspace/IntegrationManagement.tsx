@@ -2,12 +2,19 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { integrationCatalog } from '@/lib/integrations/catalog';
 import { mutateIntegration } from './integration-actions';
 
+const socialGuides: Record<string, { steps: string[]; url: string }> = {
+  facebook: { steps: ['Abre tu aplicación en Meta Developers y configura la API de páginas.', 'Obtén el ID de tu página y un token de página con los permisos necesarios.', 'Introduce los datos, guarda y pulsa Verificar conexión.'], url: 'https://developers.facebook.com/tools/explorer/' },
+  instagram: { steps: ['Usa una cuenta profesional vinculada a una página de Facebook.', 'Obtén el ID de Instagram y un token compatible con la API de Instagram mediante Facebook Login.', 'Introduce los datos, guarda y verifica la conexión.'], url: 'https://developers.facebook.com/tools/explorer/' },
+  whatsapp: { steps: ['Abre WhatsApp > Configuración de la API en Meta Developers.', 'Copia el ID del número de teléfono, el ID de la cuenta comercial y el token autorizado.', 'Guarda y verifica. La recepción requiere configurar también el webhook.'], url: 'https://developers.facebook.com/apps/' },
+};
+const fieldLabels: Record<string,string> = {page_id:'ID de página de Facebook',account_id:'ID de cuenta profesional de Instagram',phone_number_id:'ID del número de teléfono',business_account_id:'ID de cuenta de WhatsApp Business',access_token:'Token de acceso (privado)'};
+
 export async function IntegrationManagement({org,feedback}:{org:string;feedback?:string}){
   const db=await createSupabaseServerClient();
   const {data,error}=await db.from('workspace_integrations').select('provider,status,settings').eq('organization_id',org);
   return <section id="integrations" className="card space-y-4 p-6">
-    <h2 className="text-xl font-bold">Integraciones empresariales</h2>
-    <p>Guarda las credenciales de tus proveedores. Guardar no activa envíos ni verifica la conexión.</p>
+    <h2 className="text-xl font-bold">Redes sociales e integraciones</h2>
+    <p>Conecta las cuentas de tu empresa. Por ahora la configuración es manual; no compartas contraseñas. Guardar no activa publicaciones ni envíos.</p>
     {feedback==='verified'&&<p role="status">El proveedor confirmó el acceso al recurso configurado.</p>}
     {feedback==='verification_failed'&&<p role="alert">No se pudo verificar la conexión. Revisa los identificadores, token y configuración del servidor.</p>}
     {feedback==='saved'&&<p role="status">Configuración guardada, pendiente de verificación.</p>}
@@ -15,11 +22,12 @@ export async function IntegrationManagement({org,feedback}:{org:string;feedback?
     {feedback==='error'&&<p role="alert">No se pudo completar la operación. Revisa los permisos y la configuración del servidor.</p>}
     {error?<p>No se pudieron consultar las conexiones.</p>:<div className="grid gap-4 md:grid-cols-2">{integrationCatalog.map(provider=>{
       const row=data?.find(r=>r.provider===provider.key);
-      return <details key={provider.key} className="rounded border p-4"><summary className="font-semibold">{provider.name} · {row?.status==='verified'?'Verificada':row?.status==='error'?'Error de verificación':row?'Configurada (sin verificar)':'Sin conexión'}</summary>
+      return <details key={provider.key} open={Boolean(socialGuides[provider.key])} className="rounded-xl border p-4"><summary className="font-semibold">{provider.name} · {row?.status==='verified'?'Verificada':row?.status==='error'?'Error de verificación':row?'Configurada (sin verificar)':'Sin conexión'}</summary>
+        {socialGuides[provider.key] && <div className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-800"><h3 className="font-semibold">Cómo conectar</h3><ol className="mt-2 list-decimal space-y-1 pl-5">{socialGuides[provider.key].steps.map(step=><li key={step}>{step}</li>)}</ol><a className="mt-2 inline-block underline" href={socialGuides[provider.key].url} target="_blank" rel="noopener noreferrer">Abrir herramientas de Meta</a><p className="mt-2 text-xs">La verificación confirma acceso al recurso, no permisos de publicación. No compartas el token fuera de este formulario.</p></div>}
         <form action={mutateIntegration} className="mt-4 space-y-3" autoComplete="off">
           <input type="hidden" name="org" value={org}/><input type="hidden" name="provider" value={provider.key}/><input type="hidden" name="operation" value="save"/>
-          {provider.fields.map(field=><label key={field} className="block text-sm">{field.replaceAll('_',' ')}<input required name={field} maxLength={1000} defaultValue={typeof row?.settings?.[field]==='string'?row.settings[field]:''} className="block w-full rounded border p-2"/></label>)}
-          {provider.secretFields.map(field=><label key={field} className="block text-sm">{field.replaceAll('_',' ')}<input required type="password" name={field} maxLength={8000} autoComplete="new-password" className="block w-full rounded border p-2"/></label>)}
+          {provider.fields.map(field=><label key={field} className="block text-sm">{fieldLabels[field]??field.replaceAll('_',' ')}<input required name={field} maxLength={1000} defaultValue={typeof row?.settings?.[field]==='string'?row.settings[field]:''} className="block w-full rounded border p-2"/></label>)}
+          {provider.secretFields.map(field=><label key={field} className="block text-sm">{fieldLabels[field]??field.replaceAll('_',' ')}<input required type="password" name={field} maxLength={8000} autoComplete="new-password" className="block w-full rounded border p-2"/></label>)}
           <button className="rounded bg-brand-green px-4 py-2 text-white">Guardar conexión</button>
         </form>
         {row&&['whatsapp','facebook','instagram','make','google','n8n'].includes(provider.key)&&<form action={mutateIntegration} className="mt-3"><input type="hidden" name="org" value={org}/><input type="hidden" name="provider" value={provider.key}/><input type="hidden" name="operation" value="verify"/><button className="rounded border px-3 py-2">Verificar conexión</button></form>}
