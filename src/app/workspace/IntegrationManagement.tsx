@@ -14,7 +14,19 @@ export async function IntegrationManagement({org,feedback}:{org:string;feedback?
   const {data,error}=await db.from('workspace_integrations').select('provider,status,settings').eq('organization_id',org);
   return <section id="integrations" className="card space-y-4 p-6">
     <h2 className="text-xl font-bold">Redes sociales e integraciones</h2>
-    <p>Conecta las cuentas de tu empresa. Por ahora la configuración es manual; no compartas contraseñas. Guardar no activa publicaciones ni envíos.</p>
+    <p>Conecta las cuentas de tu empresa. Puedes utilizar la configuración manual; no compartas contraseñas. Guardar no activa publicaciones ni envíos.</p>
+    <div className="rounded-xl border p-4 space-y-2">
+      <h3 className="font-semibold">Conexión centralizada de Meta</h3>
+      <p className="text-sm">Facebook e Instagram: autoriza tus cuentas desde Meta. La selección y el guardado automático todavía están en preparación.</p>
+      <form method="post" action="/api/integrations/meta/start">
+        <input type="hidden" name="org" value={org}/>
+        <button disabled className="rounded bg-slate-200 px-4 py-2 text-slate-600">Conectar con Meta (próximamente)</button>
+      </form>
+    </div>
+    {feedback==='meta_discovered'&&<p role="status">Meta devolvió cuentas autorizadas. La selección definitiva todavía no está habilitada.</p>}
+    {feedback==='meta_no_accounts'&&<p role="alert">No se encontraron páginas autorizadas.</p>}
+    {feedback==='meta_denied'&&<p role="alert">Autorización cancelada.</p>}
+    {['meta_failed','meta_invalid_state'].includes(feedback??'')&&<p role="alert">No se pudo completar la autorización. Inicia una nueva conexión.</p>}
     {feedback==='verified'&&<p role="status">El proveedor confirmó el acceso al recurso configurado.</p>}
     {feedback==='verification_failed'&&<p role="alert">No se pudo verificar la conexión. Revisa los identificadores, token y configuración del servidor.</p>}
     {feedback==='saved'&&<p role="status">Configuración guardada, pendiente de verificación.</p>}
