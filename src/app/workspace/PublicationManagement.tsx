@@ -1,4 +1,5 @@
 import 'server-only';
+import { uploadPublicationMedia } from './media-actions';
 import { PublicationCalendar } from './PublicationCalendar';
 import { createClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -17,7 +18,7 @@ export async function PublicationManagement({org,feedback,month:requestedMonth}:
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!key) return <p>Publicaciones no configuradas.</p>;
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
- const {data,error:loadError}=await db.from('social_publications').select('id,provider,body,status,scheduled_at,external_id,created_at').eq('organization_id',org).order('created_at',{ascending:false}).limit(50);
+ const {data,error:loadError}=await db.from('social_publications').select('id,provider,body,status,scheduled_at,external_id,created_at,media_path').eq('organization_id',org).order('created_at',{ascending:false}).limit(50);
  const month=requestedMonth&&/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(requestedMonth)?requestedMonth:new Date().toISOString().slice(0,7);
  const [year,m]=month.split('-').map(Number);
  const start=new Date(Date.UTC(year,m-1,1)).toISOString(),end=new Date(Date.UTC(year,m,1)).toISOString();
@@ -30,11 +31,12 @@ export async function PublicationManagement({org,feedback,month:requestedMonth}:
  {feedback==='disabled'&&<p role="status">El envío real está desactivado.</p>}
  {feedback==='unavailable'&&<p role="alert">Publicación o conexión no disponible.</p>}
  {feedback==='failed'&&<p role="alert">No se pudo ejecutar la publicación.</p>}
+ {feedback==='media_saved'&&<p role="status">Imagen guardada correctamente.</p>}
  {feedback==='saved'&&<p role="status">Cambios guardados.</p>}
  {feedback==='error'&&<p role="alert">No se pudo completar la operación. Revisa los datos y permisos.</p>}
  <form action={managePublication} className="grid gap-3">
  <input type="hidden" name="org" value={org}/><input type="hidden" name="operation" value="create"/>
- <label>Red social<select name="provider" className="block w-full rounded border p-2"><option value="facebook">Facebook</option><option value="instagram">Instagram (borrador de texto)</option></select></label>
+ <label>Red social<select name="provider" className="block w-full rounded border p-2"><option value="facebook">Facebook</option><option value="instagram">Instagram (imagen y descripción)</option></select></label>
  <label>Contenido<textarea name="body" required maxLength={10000} rows={4} className="block w-full rounded border p-3"/></label>
  <button className="rounded bg-brand-green px-4 py-2 text-white">Guardar borrador</button>
  </form>
@@ -45,7 +47,16 @@ export async function PublicationManagement({org,feedback,month:requestedMonth}:
  <p className="whitespace-pre-wrap break-words">{row.body}</p>
  {row.scheduled_at&&<p className="text-sm">Programada (UTC): {new Date(row.scheduled_at).toISOString()}</p>}
  {row.external_id&&<p className="text-xs">Referencia: {row.external_id}</p>}
- {row.status==='draft'&&<form action={managePublication} className="space-y-2">
+ {row.provider==='instagram'&&<div className="space-y-2">
+ {row.media_path?<p className="text-sm">Imagen JPEG asociada al contenido.</p>:<p className="text-sm">Sin imagen asociada.</p>}
+ {row.status==='draft'&&!row.media_path&&<form action={uploadPublicationMedia} className="space-y-2">
+ <input type="hidden" name="org" value={org}/><input type="hidden" name="id" value={row.id}/>
+ <label className="block text-sm">Imagen JPEG (máximo 900 KiB)<input className="block w-full rounded border p-2" type="file" name="image" accept="image/jpeg" required/></label>
+ <button className="rounded border px-3 py-2">Adjuntar imagen</button>
+ </form>}
+ {row.status==='draft'&&(!row.media_path||row.body.length>2200)&&<p role="status" className="text-sm">Para aprobar Instagram, adjunta una imagen y utiliza hasta 2200 caracteres.</p>}
+ </div>}
+ {row.status==='draft'&&(row.provider!=='instagram'||(row.media_path&&row.body.length<=2200))&&<form action={managePublication} className="space-y-2">
  <input type="hidden" name="org" value={org}/><input type="hidden" name="id" value={row.id}/><input type="hidden" name="operation" value="approve"/>
  <label className="block text-sm">Fecha opcional con zona horaria (ISO 8601)<input name="schedule" placeholder="2027-01-15T10:00:00-06:00" className="block w-full rounded border p-2"/></label>
  <button className="rounded border px-3 py-2">Aprobar / programar</button></form>}
