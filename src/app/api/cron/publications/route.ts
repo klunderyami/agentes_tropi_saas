@@ -14,6 +14,10 @@ export async function GET(request:Request) {
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!key) return new Response('Unavailable',{status:503});
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+ // A stale reservation may have reached Meta. Never return it to the send queue.
+ const cutoff=new Date(Date.now()-15*60*1000).toISOString();
+ const recovery=await db.from('social_publications').update({status:'uncertain'}).eq('status','sending').lt('claimed_at',cutoff).select('id');
+ if(recovery.error) return new Response('Recovery unavailable',{status:503});
  const {data,error}=await db.from('social_publications').select('id,organization_id').eq('provider','facebook').eq('status','scheduled').lte('scheduled_at',new Date().toISOString()).order('scheduled_at').limit(3);
  if(error) return new Response('Unavailable',{status:503});
  const outcomes:Record<string,number>={};
@@ -23,5 +27,5 @@ export async function GET(request:Request) {
   catch { status='execution_error'; }
   outcomes[status]=(outcomes[status]??0)+1;
  }
- return Response.json({status:'completed',outcomes},{headers:{'Cache-Control':'no-store'}});
+ return Response.json({status:'completed',recovered:recovery.data?.length??0,outcomes},{headers:{'Cache-Control':'no-store'}});
 }
