@@ -74,3 +74,24 @@ begin
 end; $$;
 revoke execute on function public.reserve_image_quota(uuid,uuid,uuid,integer,text) from public,anon,authenticated;
 grant execute on function public.reserve_image_quota(uuid,uuid,uuid,integer,text) to service_role;
+
+-- Settlement is service-only. Caller must verify provider evidence before settlement.
+alter table public.media_usage_reservations add column settled_at timestamptz;
+alter table public.media_usage_reservations add column provider_reference text check (length(provider_reference)<=512);
+create function public.settle_media_reservation(p_org uuid,p_id uuid,p_status text,p_actual bigint,p_reference text)
+returns void language plpgsql security invoker set search_path='' as $$
+begin
+ if p_status is null or p_status not in ('completed','uncertain','nonbillable') then raise exception 'INVALID_STATUS'; end if;
+ if p_status='completed' and (p_actual is null or p_actual<0 or nullif(trim(p_reference),'') is null) then raise exception 'INVALID_SETTLEMENT'; end if;
+ if p_status='nonbillable' and (p_actual is distinct from 0 or nullif(trim(p_reference),'') is null) then raise exception 'EVIDENCE_REQUIRED'; end if;
+ if p_status='uncertain' and p_actual is not null then raise exception 'INVALID_SETTLEMENT'; end if;
+ perform 1 from public.media_budget_config where scope='global' for update;
+ if not found then raise exception 'BUDGET_UNAVAILABLE'; end if;
+ update public.media_usage_reservations set status=p_status,actual_cost_microusd=p_actual,provider_reference=p_reference,settled_at=case when p_status='uncertain' then null else now() end
+ where id=p_id and organization_id=p_org and status in ('reserved','uncertain');
+ if not found then raise exception 'RESERVATION_NOT_SETTLEABLE'; end if;
+end; $$;
+revoke execute on function public.settle_media_reservation(uuid,uuid,text,bigint,text) from public,anon,authenticated;
+grant execute on function public.settle_media_reservation(uuid,uuid,text,bigint,text) to service_role;
+-- Terminal reservations cannot be reopened. Ambiguous outcomes retain their estimated budget.
+-- Provider reconciliation and verified nonbillable evidence must be implemented before enabling dispatch.
