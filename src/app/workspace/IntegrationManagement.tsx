@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { integrationCatalog } from '@/lib/integrations/catalog';
+import { loadMetaChoices } from '@/lib/integrations/meta-selection';
 import { mutateIntegration } from './integration-actions';
 
 const socialGuides: Record<string, { steps: string[]; url: string }> = {
@@ -12,6 +13,7 @@ const fieldLabels: Record<string,string> = {page_id:'ID de página de Facebook',
 export async function IntegrationManagement({org,feedback}:{org:string;feedback?:string}){
   const db=await createSupabaseServerClient();
   const {data,error}=await db.from('workspace_integrations').select('provider,status,settings').eq('organization_id',org);
+  const choices=feedback==='meta_discovered'?await loadMetaChoices(org):[];
   return <section id="integrations" className="card space-y-4 p-6">
     <h2 className="text-xl font-bold">Redes sociales e integraciones</h2>
     <p>Conecta las cuentas de tu empresa. Puedes utilizar la configuración manual; no compartas contraseñas. Guardar no activa publicaciones ni envíos.</p>
@@ -23,7 +25,21 @@ export async function IntegrationManagement({org,feedback}:{org:string;feedback?
         <button disabled className="rounded bg-slate-200 px-4 py-2 text-slate-600">Conectar con Meta (próximamente)</button>
       </form>
     </div>
-    {feedback==='meta_discovered'&&<p role="status">Meta devolvió cuentas autorizadas. La selección definitiva todavía no está habilitada.</p>}
+    {feedback==='meta_discovered'&&<div className="rounded-xl border p-4 space-y-3">
+      <h3 className="font-semibold">Cuentas autorizadas</h3>
+      {choices.length===0?<p role="status">La autorización caducó o no hay cuentas disponibles. Inicia una nueva conexión.</p>:<>
+        <p className="text-sm">Selecciona la página de tu empresa y, si está vinculada, su cuenta profesional de Instagram.</p>
+        <fieldset disabled className="space-y-2">
+          <legend className="text-sm font-medium">Selección de página</legend>
+          {choices.map(page=><label key={page.id} className="flex items-start gap-3 rounded-lg border p-3">
+            <input type="radio" name="meta_page" value={page.id}/>
+            <span><strong>{page.name}</strong><span className="block text-sm">{page.instagram?'Instagram: '+(page.instagram.username??page.instagram.id):'Sin Instagram profesional vinculado'}</span></span>
+          </label>)}
+          <button type="button" disabled className="rounded bg-slate-200 px-4 py-2 text-slate-600">Guardar selección (en preparación)</button>
+        </fieldset>
+        <p className="text-xs">La selección definitiva estará disponible cuando se complete el guardado seguro.</p>
+      </>}
+    </div>}
     {feedback==='meta_no_accounts'&&<p role="alert">No se encontraron páginas autorizadas.</p>}
     {feedback==='meta_denied'&&<p role="alert">Autorización cancelada.</p>}
     {['meta_failed','meta_invalid_state'].includes(feedback??'')&&<p role="alert">No se pudo completar la autorización. Inicia una nueva conexión.</p>}
