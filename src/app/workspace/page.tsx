@@ -9,7 +9,7 @@ import { PendingInvitations, type PendingInvitation } from './PendingInvitations
 
 export const dynamic = 'force-dynamic';
 
-type Params = { q?: string; module?: string; access?: string; org?: string; saved?: string; error?: string; members?: string; integration?: string; publication?: string; month?: string };
+type Params = { section?: string; purchase?: string; q?: string; module?: string; access?: string; org?: string; saved?: string; error?: string; members?: string; integration?: string; publication?: string; month?: string };
 const errors: Record<string,string> = {
   organization: 'No se pudo crear la empresa. Comprueba si ya tienes una organización como propietario.',
   forbidden: 'No tienes permisos para esta acción.',
@@ -86,7 +86,10 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const query=(params.q??'').slice(0,120).toLocaleLowerCase('es');
   const modules=Array.from(new Set(agents.map(a=>a.module).filter(Boolean)));
   const filtered=agents.filter(a=>(!query || [a.name,a.description,a.external_code].join(' ').toLocaleLowerCase('es').includes(query)) && (!params.module || a.module===params.module) && (params.access!=='available' || permitted.has(a.key)));
-  return <div className="tropi-shell"><aside className="tropi-sidebar"><Link href="/" className="tropi-brand">✦ Tropi Intelligence<span>AI SUITE</span></Link><nav className="tropi-nav" aria-label="Secciones"><a href="#agents">Agentes IA</a><a href="#activity">Actividad</a><a href="#business">Mi empresa</a><a href="#whatsapp-inbox">WhatsApp</a>{editable && <a href="#publications">Publicaciones</a>}{editable && <a href="#settings">Configuración</a>}</nav><Link href="/workspace" className="tropi-side-link">Espacio empresarial</Link><form action="/auth/signout" method="post"><button className="tropi-side-link">Cerrar sesión</button></form></aside><main className="min-w-0 space-y-8 p-5 md:p-8">
+  const section=params.section??(params.publication||params.month?'publications':params.integration?'networks':params.members||params.saved?'business':params.q||params.module||params.access?'agents':'home');
+  const navigation=[['home','Inicio'],['agents','Agentes IA'],['activity','Actividad'],['business','Mi empresa'],['whatsapp','WhatsApp'],...(editable?[['publications','Publicaciones'],['networks','Centro de redes']]:[])];
+  const sectionHref=(s:string)=>'/workspace?org='+selectedId+'&section='+s;
+  return <div className="tropi-shell"><aside className="tropi-sidebar"><Link href="/" className="tropi-brand">✦ Tropi Intelligence<span>AI SUITE</span></Link><details open className="space-y-3"><summary className="cursor-pointer font-semibold">Menú empresarial</summary><nav className="tropi-nav" aria-label="Secciones">{navigation.map(([key,label])=><Link key={key} href={sectionHref(key)} aria-current={section===key?'page':undefined} className={section===key?'font-bold underline':''}>{label}</Link>)}</nav></details><Link href="/workspace" className="tropi-side-link">Espacio empresarial</Link><form action="/auth/signout" method="post"><button className="tropi-side-link">Cerrar sesión</button></form></aside><main className="min-w-0 space-y-8 p-5 md:p-8">
     <header className="tropi-hero">
       <p className="tropi-kicker">Tropi Intelligence · Espacio empresarial · {membership.role}</p>
       <h1 className="mt-4 text-4xl font-bold md:text-5xl">{organization.name}</h1><p className="mt-3 text-lg">Tu centro de inteligencia empresarial.</p>
@@ -103,12 +106,12 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     {params.members==='joined' && <p role="status" className="rounded bg-green-50 p-3">Invitación aceptada. Ya tienes acceso a la empresa.</p>}
     {params.members==='updated' && <p role="status" className="rounded bg-green-50 p-3">Equipo actualizado.</p>}
     <PendingInvitations invitations={invitations} />
-    <section className="grid gap-4 sm:grid-cols-3">
+    {section==='home'&&<section className="grid gap-4 sm:grid-cols-3">
       <div className="card tropi-metric p-5"><p>Agentes incluidos</p><strong className="text-3xl">{agents.filter(a=>a.tier==='included').length}</strong></div>
       <div className="card tropi-metric p-5"><p>Agentes premium</p><strong className="text-3xl">{agents.filter(a=>a.tier==='premium').length}</strong></div>
       <div className="card tropi-metric p-5"><p>Permisos vigentes</p><strong className="text-3xl">{permitted.size}</strong></div>
-    </section>
-    <section id="business" className="card space-y-3 p-6">
+    </section>}
+    {section==='business'&&<section id="business" className="card space-y-3 p-6">
       <h2 className="text-xl font-bold">Perfil empresarial</h2>
       <form action={saveBusinessProfile} className="grid gap-4 sm:grid-cols-2">
         <input type="hidden" name="organization_id" value={selectedId} />
@@ -126,27 +129,29 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         </label>
         {editable && <button className="rounded bg-brand-green px-4 py-3 text-white sm:col-span-2">Guardar cambios</button>}
       </form>
-    </section>
-    <section id="agents" className="space-y-3">
+    </section>}
+    {section==='agents'&&<section id="agents" className="space-y-3">
       <h2 className="text-xl font-bold">Catálogo de agentes</h2>
       <p className="text-sm">Selecciona un agente con permiso vigente. La ejecución requiere un proveedor IA configurado.</p>
-      <form method="get" action="/workspace#agents" className="card grid gap-3 p-4 md:grid-cols-4"><input type="hidden" name="org" value={selectedId}/><input name="q" aria-label="Buscar agentes" placeholder="Buscar por nombre o especialidad" defaultValue={params.q??''} maxLength={120} className="border p-3"/><select name="module" aria-label="Especialidad" defaultValue={params.module??''} className="border p-3"><option value="">Todas las especialidades</option>{modules.map(m=><option key={m} value={m}>{m}</option>)}</select><select name="access" aria-label="Disponibilidad" defaultValue={params.access??''} className="border p-3"><option value="">Todos los agentes</option><option value="available">Mis agentes disponibles</option></select><button className="btn-primary justify-center">Filtrar agentes</button></form><p className="text-sm">{filtered.length} de {agents.length} agentes</p><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{filtered.map(agent=><article key={agent.key} className="card tropi-agent space-y-2 p-5">
+      <form method="get" action="/workspace" className="card grid gap-3 p-4 md:grid-cols-4"><input type="hidden" name="section" value="agents"/><input type="hidden" name="org" value={selectedId}/><input name="q" aria-label="Buscar agentes" placeholder="Buscar por nombre o especialidad" defaultValue={params.q??''} maxLength={120} className="border p-3"/><select name="module" aria-label="Especialidad" defaultValue={params.module??''} className="border p-3"><option value="">Todas las especialidades</option>{modules.map(m=><option key={m} value={m}>{m}</option>)}</select><select name="access" aria-label="Disponibilidad" defaultValue={params.access??''} className="border p-3"><option value="">Todos los agentes</option><option value="available">Mis agentes disponibles</option></select><button className="btn-primary justify-center">Filtrar agentes</button></form><p className="text-sm">{filtered.length} de {agents.length} agentes</p>{['included','premium'].map(tier=><div key={tier} className="space-y-4"><h3 className="text-2xl font-bold">{tier==='included'?'Agentes incluidos · Gratis con tu plan':'Agentes premium · De paga'}</h3>{modules.filter(m=>filtered.some(a=>a.tier===tier&&a.module===m)).map(module=><div key={module} className="space-y-3"><h4 className="font-semibold capitalize">{module}</h4><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{filtered.filter(a=>a.tier===tier&&a.module===module).map(agent=><article key={agent.key} className="card tropi-agent space-y-2 p-5">
         <p className="text-xs uppercase">{agent.module} · {agent.tier}</p>
         <h3 className="font-bold">{agent.name}</h3><p className="text-sm">{agent.description}</p>
         <p className="text-xs">{agent.external_code}</p>
         <p className="text-sm font-semibold">{permitted.has(agent.key)?'Permiso asignado':'Sin permiso'} · {agent.status==='active'?'Activo en catálogo':'Beta'}</p>
       {permitted.has(agent.key) && <Link className="inline-block rounded border px-3 py-2 text-sm" href={'/workspace/agents/'+agent.key+'?org='+selectedId}>Abrir agente</Link>}
-      </article>)}</div>
-    </section>
-    <section id="activity" className="grid gap-4 md:grid-cols-2">
+      {!permitted.has(agent.key)&&agent.tier==='premium'&&<Link className="btn-primary inline-block" href={sectionHref('agents')+'&purchase='+encodeURIComponent(agent.key)}>Comprar agente</Link>}
+      </article>)}</div></div>)}</div>)}
+    {params.purchase&&agents.some(a=>a.key===params.purchase&&a.tier==='premium')&&<div role="status" className="card p-4">Agente seleccionado: {agents.find(a=>a.key===params.purchase)?.name}. La contratación todavía no está habilitada. No se realizará ningún cobro.</div>}
+    </section>}
+    {(section==='home'||section==='activity')&&<section id="activity" className="grid gap-4 md:grid-cols-2">
       <article className="card p-5"><h2 className="mb-3 font-bold">Últimas ejecuciones</h2>
         {runs.data?.length?<ul>{runs.data.map(r=><li key={r.id}>{r.status} · {new Date(r.created_at).toLocaleDateString('es-MX')}</li>)}</ul>:<p>Sin ejecuciones registradas.</p>}
       </article>
       <article className="card p-5"><h2 className="mb-3 font-bold">Últimos consumos</h2>
         {usage.data?.length?<ul>{usage.data.map(u=><li key={u.id}>{u.metric}: {u.quantity} {u.unit}</li>)}</ul>:<p>Sin consumo registrado.</p>}
       </article>
-    </section>
-    <section id="whatsapp-inbox" className="card space-y-3 p-6">
+    </section>}
+    {section==='whatsapp'&&<section id="whatsapp-inbox" className="card space-y-3 p-6">
       <h2 className="text-xl font-bold">Mensajes recibidos · WhatsApp</h2>
       <Link className="inline-block rounded border px-3 py-2" href={'/workspace/whatsapp?org='+selectedId}>Abrir conversaciones</Link>
       <p className="text-sm">Bandeja de solo lectura. No se envían respuestas automáticas.</p>
@@ -154,10 +159,10 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         <p className="text-sm font-semibold">{message.sender_wa_id} · {message.message_type} · {new Date(message.received_at).toLocaleString('es-MX')}</p>
         <p className="whitespace-pre-wrap break-words text-sm">{message.text_body??'Mensaje no textual: solo se conserva su tipo.'}</p>
       </li>)}</ul>:<p>Aún no hay mensajes recibidos.</p>}
-    </section>
-    {editable && <PublicationManagement org={selectedId} feedback={params.publication} month={params.month} />}
-    {editable && <div id="settings"><IntegrationManagement org={selectedId} feedback={params.integration} /></div>}
-    {editable && <MemberManagement organizationId={selectedId} actorRole={membership.role} />}
+    </section>}
+    {editable && section==='publications' && <PublicationManagement org={selectedId} feedback={params.publication} month={params.month} />}
+    {editable && section==='networks' && <div id="settings"><IntegrationManagement org={selectedId} feedback={params.integration} /></div>}
+    {editable && section==='business' && <MemberManagement organizationId={selectedId} actorRole={membership.role} />}
     <form action="/auth/signout" method="post"><button className="rounded border px-4 py-2 text-sm">Cerrar sesión</button></form>
   </main></div>;
 }
