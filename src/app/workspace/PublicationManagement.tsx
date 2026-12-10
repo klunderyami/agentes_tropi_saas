@@ -1,10 +1,11 @@
 import 'server-only';
+import { PublicationCalendar } from './PublicationCalendar';
 import { createClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { managePublication, sendApprovedPublication } from './publication-actions';
 
 const labels:Record<string,string>={draft:'Borrador',approved:'Aprobada',scheduled:'Programada',sending:'En ejecución',published:'Publicada',failed:'Fallida',uncertain:'Resultado incierto',cancelled:'Cancelada'};
-export async function PublicationManagement({org,feedback}:{org:string;feedback?:string}) {
+export async function PublicationManagement({org,feedback,month:requestedMonth}:{org:string;feedback?:string;month?:string}) {
  const session=await createSupabaseServerClient();
  const {data:{user},error}=await session.auth.getUser();
  if(error||!user) return null;
@@ -17,6 +18,10 @@ export async function PublicationManagement({org,feedback}:{org:string;feedback?
  if(!url||!key) return <p>Publicaciones no configuradas.</p>;
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data,error:loadError}=await db.from('social_publications').select('id,provider,body,status,scheduled_at,external_id,created_at').eq('organization_id',org).order('created_at',{ascending:false}).limit(50);
+ const month=requestedMonth&&/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(requestedMonth)?requestedMonth:new Date().toISOString().slice(0,7);
+ const [year,m]=month.split('-').map(Number);
+ const start=new Date(Date.UTC(year,m-1,1)).toISOString(),end=new Date(Date.UTC(year,m,1)).toISOString();
+ const calendar=await db.from('social_publications').select('id,provider,body,status,scheduled_at').eq('organization_id',org).gte('scheduled_at',start).lt('scheduled_at',end).order('scheduled_at').limit(501);
  return <section id="publications" className="card space-y-5 p-6">
  <h2 className="text-xl font-bold">Centro de publicaciones</h2>
  <p className="text-sm">Prepara, aprueba y programa contenido. {process.env.FACEBOOK_PUBLISH_ENABLED==='true'?'El envío de Facebook está habilitado.':'El envío real está desactivado.'}</p>
@@ -33,6 +38,7 @@ export async function PublicationManagement({org,feedback}:{org:string;feedback?
  <label>Contenido<textarea name="body" required maxLength={10000} rows={4} className="block w-full rounded border p-3"/></label>
  <button className="rounded bg-brand-green px-4 py-2 text-white">Guardar borrador</button>
  </form>
+ {calendar.error?<p role="alert">No se pudo cargar el calendario.</p>:<><PublicationCalendar org={org} month={month} entries={(calendar.data??[]).slice(0,500)}/>{(calendar.data?.length??0)>500&&<p>Calendario limitado a 500 publicaciones.</p>}</>}
  <h3 className="font-bold">Últimas 50 publicaciones</h3>
  {loadError?<p role="alert">No se pudieron cargar las publicaciones.</p>:!data?.length?<p>No hay publicaciones.</p>:data.map(row=><article key={row.id} className="space-y-3 rounded-xl border p-4">
  <p className="font-semibold">{row.provider} · {labels[row.status]??row.status}</p>
