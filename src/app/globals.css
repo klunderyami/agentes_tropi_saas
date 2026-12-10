@@ -101,3 +101,25 @@ main table td,main table th { padding:12px; }
 .tropi-sidebar form {margin-top:auto;}
 .tropi-shell main section[id] {scroll-margin-top:24px;}
 @media(max-width:900px){.tropi-shell{grid-template-columns:1fr}.tropi-sidebar{position:static;min-height:0;padding:16px;gap:8px}.tropi-sidebar .tropi-nav{flex-direction:row;flex-wrap:wrap}.tropi-sidebar .tropi-nav a{width:auto}.tropi-sidebar form{margin-top:0}.tropi-side-link{width:auto}}
+
+/* Intelligence suite — neural circuitry and accessible electric accents */
+body { background-color:#f3f5fc!important; background-image:radial-gradient(ellipse at 95% 0%,#dfe4ff 0%,transparent 45%),url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22420%22%20height%3D%22320%22%20viewBox%3D%220%200%20420%20320%22%20fill%3D%22none%22%3E%3Cg%20stroke%3D%22%235368a9%22%20stroke-width%3D%221.2%22%20opacity%3D%22.19%22%3E%3Cpath%20d%3D%22M0%2048H76L110%2082H180L210%20112H290L332%2070H420M0%20236H70L115%20191H180L210%20160H290L330%20200H420M76%2048V0M110%2082V130L65%20175H0M290%20112V160M330%20200V320M115%20191V320M210%20112V160M332%2070V0%22%2F%3E%3Ccircle%20cx%3D%22110%22%20cy%3D%2282%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22210%22%20cy%3D%22112%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22290%22%20cy%3D%22160%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22115%22%20cy%3D%22191%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22330%22%20cy%3D%22200%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%2265%22%20cy%3D%22175%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M210%20112l-30%2024%2030%2024%2030-24z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%237964c5%22%20opacity%3D%22.15%22%3E%3Ccircle%20cx%3D%2276%22%20cy%3D%2248%22%20r%3D%223%22%2F%3E%3Ccircle%20cx%3D%22332%22%20cy%3D%2270%22%20r%3D%223%22%2F%3E%3Ccircle%20cx%3D%22180%22%20cy%3D%22191%22%20r%3D%223%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")!important; background-attachment:fixed!important; }
+.tropi-shell { --ink:#17213e; --accent:#4f46e5; color:var(--ink); }
+.tropi-sidebar { background:linear-gradient(165deg,#101a36,#20234d 65%,#30245c); border-right:1px solid #ffffff19; }
+.tropi-brand span { color:#c2c8ff; }
+.tropi-sidebar .tropi-nav a[aria-current=page] { background:linear-gradient(115deg,#3155c5,#6940bd); color:white; box-shadow:0 5px 18px #111b4566; text-decoration:none; }
+.tropi-sidebar .tropi-nav a:hover,.tropi-side-link:hover { background:#ffffff18; }
+.tropi-hero { background:linear-gradient(120deg,#17264d,#344caa 60%,#6940b5); }
+.tropi-hero p { color:#e6e9ff; }
+.tropi-hero:after { width:420px;height:420px;right:-70px;top:-120px;border-radius:0;border:0;box-shadow:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22420%22%20height%3D%22320%22%20viewBox%3D%220%200%20420%20320%22%20fill%3D%22none%22%3E%3Cg%20stroke%3D%22%23ffffff%22%20stroke-width%3D%221.2%22%20opacity%3D%22.48%22%3E%3Cpath%20d%3D%22M0%2048H76L110%2082H180L210%20112H290L332%2070H420M0%20236H70L115%20191H180L210%20160H290L330%20200H420M76%2048V0M110%2082V130L65%20175H0M290%20112V160M330%20200V320M115%20191V320M210%20112V160M332%2070V0%22%2F%3E%3Ccircle%20cx%3D%22110%22%20cy%3D%2282%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22210%22%20cy%3D%22112%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22290%22%20cy%3D%22160%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22115%22%20cy%3D%22191%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%22330%22%20cy%3D%22200%22%20r%3D%225%22%2F%3E%3Ccircle%20cx%3D%2265%22%20cy%3D%22175%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M210%20112l-30%2024%2030%2024%2030-24z%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%237964c5%22%20opacity%3D%22.15%22%3E%3Ccircle%20cx%3D%2276%22%20cy%3D%2248%22%20r%3D%223%22%2F%3E%3Ccircle%20cx%3D%22332%22%20cy%3D%2270%22%20r%3D%223%22%2F%3E%3Ccircle%20cx%3D%22180%22%20cy%3D%22191%22%20r%3D%223%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/cover; transform:rotate(-12deg); }
+main button.bg-brand-green,main .btn-primary,.btn-primary { background:linear-gradient(115deg,#2453c9,#7038b8);color:#fff;border:1px solid transparent;border-radius:12px;font-weight:650;box-shadow:0 5px 14px #4536a52e;transition:box-shadow .2s,transform .2s,filter .2s; }
+main button.bg-brand-green:not(:disabled):hover,.btn-primary:not(:disabled):hover { filter:brightness(1.12);box-shadow:0 8px 22px #4536a54d;transform:translateY(-1px); }
+main button:disabled { opacity:.5;cursor:not-allowed; }
+main a.rounded,main a.rounded-lg,main button.rounded.border { border-color:#c7ccef;background:#fff;color:#3948a5; }
+main a[aria-current=page] { background:#e5e9ff;border-color:#a4aff1; }
+main :is(input,textarea,select,button,a):focus-visible,.tropi-sidebar :is(a,button,summary):focus-visible { outline:3px solid #818cf8;outline-offset:3px; }
+.tropi-metric { border-top:3px solid #6555d5; }
+.tropi-metric strong,.tropi-metric .text-3xl,.tropi-agent > p:first-child { color:#4543b3; }
+.tropi-shell .card { border-color:#dce0f1;box-shadow:0 8px 28px #202c6410; }
+.tropi-shell article.card:hover { border-color:#a9b2ef;box-shadow:0 12px 32px #393b831a; }
+@media(prefers-reduced-motion:reduce){.btn-primary:hover,main button.bg-brand-green:hover{transform:none}}
