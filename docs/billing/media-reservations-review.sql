@@ -29,11 +29,28 @@ grant select,insert,update on public.media_budget_config to service_role;
 insert into public.media_budget_config(scope,monthly_cap_microusd,enabled) values ('global',0,false);
 -- Reservation is deliberately not a provider authorization yet.
 -- Add trusted model pricing, tenant/global budget and settlement RPC before dispatch.
-create function public.reserve_image_quota(p_org uuid,p_actor uuid,p_key uuid,p_units integer,p_estimate bigint)
+create table public.media_model_pricing (
+ model_key text primary key,
+ kind text not null check (kind in ('image','video')),
+ max_cost_per_unit_microusd bigint not null check (max_cost_per_unit_microusd between 1 and 1000000000),
+ enabled boolean not null default false,
+ verified_at timestamptz not null,
+ pricing_source text not null
+);
+alter table public.media_model_pricing enable row level security;
+revoke all on public.media_model_pricing from public,anon,authenticated;
+grant select,insert,update on public.media_model_pricing to service_role;
+alter table public.media_usage_reservations add column model_key text not null references public.media_model_pricing(model_key);
+-- Each model key must identify a fixed provider, resolution and generation configuration.
+-- No prices are seeded until independently verified.
+create function public.reserve_image_quota(p_org uuid,p_actor uuid,p_key uuid,p_units integer,p_model text)
 returns uuid language plpgsql security invoker set search_path='' as $$
-declare cap integer; ps timestamptz; pe timestamptz; rid uuid; global_cap bigint; tenant_cap bigint; month_start timestamptz;
+declare cap integer; ps timestamptz; pe timestamptz; rid uuid; global_cap bigint; tenant_cap bigint; month_start timestamptz; p_estimate bigint; unit_cost bigint;
 begin
- if p_key is null or p_units is null or p_units not between 1 and 10 or p_estimate is null or p_estimate<=0 then raise exception 'INVALID_REQUEST'; end if;
+ if p_key is null or p_units is null or p_units not between 1 and 10 or p_model is null then raise exception 'INVALID_REQUEST'; end if;
+ select max_cost_per_unit_microusd into unit_cost from public.media_model_pricing where model_key=p_model and kind='image' and enabled and verified_at<=now() and verified_at>now()-interval '30 days' for share;
+ if unit_cost is null then raise exception 'MODEL_PRICING_UNAVAILABLE'; end if;
+ p_estimate:=unit_cost*p_units;
  -- All media reservations must acquire the same global budget lock first.
  select monthly_cap_microusd into global_cap from public.media_budget_config where scope='global' and enabled for update;
  if global_cap is null or global_cap<=0 then raise exception 'MEDIA_BUDGET_DISABLED'; end if;
@@ -52,8 +69,8 @@ begin
  if cap is null or cap<=0 then raise exception 'QUOTA_UNAVAILABLE'; end if;
  if exists(select 1 from public.media_usage_reservations where organization_id=p_org and request_key=p_key) then raise exception 'DUPLICATE_REQUEST'; end if;
  if (select coalesce(sum(units),0) from public.media_usage_reservations where organization_id=p_org and kind='image' and created_at>=ps and created_at<pe and status<>'nonbillable')+p_units>cap then raise exception 'MONTHLY_LIMIT'; end if;
- insert into public.media_usage_reservations(organization_id,request_key,kind,units,period_start,period_end,estimated_cost_microusd) values(p_org,p_key,'image',p_units,ps,pe,p_estimate) returning id into rid;
+ insert into public.media_usage_reservations(organization_id,request_key,kind,units,period_start,period_end,estimated_cost_microusd,model_key) values(p_org,p_key,'image',p_units,ps,pe,p_estimate,p_model) returning id into rid;
  return rid;
 end; $$;
-revoke execute on function public.reserve_image_quota(uuid,uuid,uuid,integer,bigint) from public,anon,authenticated;
-grant execute on function public.reserve_image_quota(uuid,uuid,uuid,integer,bigint) to service_role;
+revoke execute on function public.reserve_image_quota(uuid,uuid,uuid,integer,text) from public,anon,authenticated;
+grant execute on function public.reserve_image_quota(uuid,uuid,uuid,integer,text) to service_role;
