@@ -37,7 +37,9 @@ export default async function AgentPage({params,searchParams}:{params:Promise<{a
   ]);
   const validKeys=new Set((sourcePermissions.data??[]).filter(e=>Date.parse(e.starts_at)<=Date.now()&&(!e.expires_at||Date.parse(e.expires_at)>Date.now())).map(e=>e.agent_key));
   const targetCatalog=await db.from('agent_catalog').select('key,name').not('external_code','is',null);
-  const targets=(targetCatalog.data??[]).filter(t=>t.key!==agent&&validKeys.has(t.key)).map(t=>({key:t.key,label:t.name}));
+  const disabledAgents=await db.from('organization_agents').select('agent_key').eq('organization_id',org).eq('enabled',false);
+  const disabledKeys=new Set((disabledAgents.data??[]).map(a=>a.agent_key));
+  const targets=(disabledAgents.error||sourcePermissions.error||targetCatalog.error?[]:targetCatalog.data??[]).filter(t=>t.key!==agent&&validKeys.has(t.key)&&!disabledKeys.has(t.key)).map(t=>({key:t.key,label:t.name}));
   const sources=(sourceRuns.data??[]).flatMap(run=>{
     const source=sourceAgents.data?.find(a=>a.id===run.organization_agent_id&&a.agent_key!==agent&&validKeys.has(a.agent_key));
     return source?[{id:run.id,label:(source.display_name||source.agent_key)+' · '+new Date(run.created_at).toLocaleString('es-MX')}]:[];
