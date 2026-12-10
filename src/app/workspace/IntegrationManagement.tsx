@@ -19,27 +19,32 @@ export async function IntegrationManagement({org,feedback}:{org:string;feedback?
     <p>Conecta las cuentas de tu empresa. Puedes utilizar la configuración manual; no compartas contraseñas. Guardar no activa publicaciones ni envíos.</p>
     <div className="rounded-xl border p-4 space-y-2">
       <h3 className="font-semibold">Conexión centralizada de Meta</h3>
-      <p className="text-sm">Facebook e Instagram: autoriza tus cuentas desde Meta. La selección y el guardado automático todavía están en preparación.</p>
+      <p className="text-sm">Facebook e Instagram: autoriza tus cuentas desde Meta. Selecciona las cuentas que deseas conectar. Guardar no activa publicaciones ni envíos.</p>
       <form method="post" action="/api/integrations/meta/start">
         <input type="hidden" name="org" value={org}/>
-        <button disabled className="rounded bg-slate-200 px-4 py-2 text-slate-600">Conectar con Meta (próximamente)</button>
+        <button className="rounded bg-brand-green px-4 py-2 text-white">Conectar con Meta</button>
       </form>
     </div>
     {feedback==='meta_discovered'&&<div className="rounded-xl border p-4 space-y-3">
       <h3 className="font-semibold">Cuentas autorizadas</h3>
       {choices.length===0?<p role="status">La autorización caducó o no hay cuentas disponibles. Inicia una nueva conexión.</p>:<>
         <p className="text-sm">Selecciona la página de tu empresa y, si está vinculada, su cuenta profesional de Instagram.</p>
-        <fieldset disabled className="space-y-2">
+        <form method="post" action="/api/integrations/meta/select" className="space-y-3">
+        <input type="hidden" name="org" value={org}/>
+        <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Selección de página</legend>
           {choices.map(page=><label key={page.id} className="flex items-start gap-3 rounded-lg border p-3">
-            <input type="radio" name="meta_page" value={page.id}/>
+            <input required type="radio" name="meta_page" value={page.id}/>
             <span><strong>{page.name}</strong><span className="block text-sm">{page.instagram?'Instagram: '+(page.instagram.username??page.instagram.id):'Sin Instagram profesional vinculado'}</span></span>
           </label>)}
-          <button type="button" disabled className="rounded bg-slate-200 px-4 py-2 text-slate-600">Guardar selección (en preparación)</button>
-        </fieldset>
-        <p className="text-xs">La selección definitiva estará disponible cuando se complete el guardado seguro.</p>
+          </fieldset>
+        <label className="flex gap-2 text-sm"><input type="checkbox" name="connect_instagram" value="yes"/>Conectar también Instagram si está vinculado a la página seleccionada.</label>
+        <p className="text-xs">Guardar reemplaza la conexión local de Facebook y, si lo solicitas y está vinculada, la de Instagram. No activa publicaciones.</p>
+        <button className="rounded bg-brand-green px-4 py-2 text-white">Guardar selección</button>
+        </form>
       </>}
     </div>}
+    {feedback==='meta_saved'&&<p role="status">Conexiones guardadas. Verifica cada cuenta antes de utilizarla.</p>}
     {feedback==='meta_no_accounts'&&<p role="alert">No se encontraron páginas autorizadas.</p>}
     {feedback==='meta_denied'&&<p role="alert">Autorización cancelada.</p>}
     {['meta_failed','meta_invalid_state'].includes(feedback??'')&&<p role="alert">No se pudo completar la autorización. Inicia una nueva conexión.</p>}
