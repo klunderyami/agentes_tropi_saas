@@ -2,11 +2,15 @@ import 'server-only';
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 
 export function metaOAuthConfig() {
-  const appId = process.env.META_APP_ID;
-  const secret = process.env.META_APP_SECRET;
-  const version = process.env.META_GRAPH_API_VERSION;
-  const origin = process.env.META_OAUTH_ORIGIN;
-  if (!appId || !/^\d+$/.test(appId) || !secret || !version || !/^v\d+\.\d+$/.test(version) || !origin) throw new Error('META_NOT_CONFIGURED');
+  const appId = process.env.META_APP_ID?.trim();
+  const secret = process.env.META_APP_SECRET?.trim();
+  const rawVersion = process.env.META_GRAPH_API_VERSION?.trim();
+  const version = rawVersion && /^\d+\.\d+$/.test(rawVersion) ? 'v'+rawVersion : rawVersion;
+  const origin = process.env.META_OAUTH_ORIGIN?.trim().replace(/\/$/, '');
+  if (!appId || !/^\d+$/.test(appId)) throw new Error('META_APP_ID_INVALID');
+  if (!secret) throw new Error('META_APP_SECRET_MISSING');
+  if (!version || !/^v\d+\.\d+$/.test(version)) throw new Error('META_GRAPH_API_VERSION_INVALID');
+  if (!origin) throw new Error('META_OAUTH_ORIGIN_MISSING');
   const url = new URL(origin);
   if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password) throw new Error('INVALID_META_ORIGIN');
   return { appId, secret, version, origin, redirectUri: origin + '/api/integrations/meta/callback' };
