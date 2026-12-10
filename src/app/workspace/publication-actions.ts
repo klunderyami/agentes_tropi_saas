@@ -33,3 +33,29 @@ export async function managePublication(form:FormData) {
   revalidatePath('/workspace');
   redirect('/workspace?org='+org+'&publication='+status+'#publications');
 }
+
+export async function sendApprovedPublication(form:FormData) {
+ const org=String(form.get('org')??''),id=String(form.get('id')??'');
+ if(!uuid.test(org)||!uuid.test(id)) throw new Error('INVALID_REQUEST');
+ const session=await createSupabaseServerClient();
+ const {data:{user},error}=await session.auth.getUser();
+ if(error||!user) redirect('/login');
+ let status='error';
+ try {
+  if(form.get('confirm')!=='yes') throw new Error('CONFIRMATION_REQUIRED');
+  const [member,organization]=await Promise.all([
+   session.from('organization_members').select('role').eq('organization_id',org).eq('user_id',user.id).maybeSingle(),
+   session.from('organizations').select('status').eq('id',org).maybeSingle()
+  ]);
+  if(member.error||organization.error||!['owner','admin'].includes(member.data?.role??'')||organization.data?.status!=='active') throw new Error('FORBIDDEN');
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!url||!key) throw new Error('NOT_CONFIGURED');
+  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+  const publication=await db.from('social_publications').select('id').eq('organization_id',org).eq('id',id).eq('provider','facebook').eq('status','approved').maybeSingle();
+  if(publication.error||!publication.data) throw new Error('NOT_APPROVED');
+  const {executeFacebookPublication}=await import('@/lib/integrations/publication-executor');
+  status=await executeFacebookPublication(org,id);
+ } catch { status='error'; }
+ revalidatePath('/workspace');
+ redirect('/workspace?org='+org+'&publication='+encodeURIComponent(status)+'#publications');
+}
