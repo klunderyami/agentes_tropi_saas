@@ -8,9 +8,9 @@ import { configureAgent } from '../configure';
 import { normalizeCustomization } from '@/lib/agents/customization';
 
 export const dynamic = 'force-dynamic';
-export default async function AgentPage({params,searchParams}:{params:Promise<{agent:string}>;searchParams:Promise<{org?:string;configuration?:string}>}) {
+export default async function AgentPage({params,searchParams}:{params:Promise<{agent:string}>;searchParams:Promise<{org?:string;configuration?:string;source?:string}>}) {
   const {agent}=await params;
-  const {org,configuration}=await searchParams;
+  const {org,configuration,source}=await searchParams;
   if(typeof org!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(org)) notFound();
   const db=await createSupabaseServerClient();
   const {data:{user}}=await db.auth.getUser();
