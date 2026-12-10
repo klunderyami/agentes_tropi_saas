@@ -1,6 +1,7 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { integrationCatalog } from '@/lib/integrations/catalog';
 import { loadMetaChoices } from '@/lib/integrations/meta-selection';
+import { metaOAuthConfig } from '@/lib/integrations/meta-oauth';
 import { mutateIntegration } from './integration-actions';
 
 const socialGuides: Record<string, { steps: string[]; url: string }> = {
@@ -13,17 +14,20 @@ const fieldLabels: Record<string,string> = {page_id:'ID de página de Facebook',
 export async function IntegrationManagement({org,feedback}:{org:string;feedback?:string}){
   const db=await createSupabaseServerClient();
   const {data,error}=await db.from('workspace_integrations').select('provider,status,settings').eq('organization_id',org);
+  let metaReady=false;
+  try { metaOAuthConfig(); metaReady=true; } catch { /* Never expose credential values. */ }
   const choices=feedback==='meta_discovered'?await loadMetaChoices(org):[];
   return <section id="integrations" className="card space-y-4 p-6">
     <h2 className="text-xl font-bold">Redes sociales e integraciones</h2>
-    <div className="rounded-xl border p-4 space-y-2"><h3 className="font-semibold">WhatsApp Business · recepción de mensajes</h3><p className="text-sm">Conecta y verifica el número de tu empresa en el formulario de WhatsApp. El administrador general debe configurar el webhook de la aplicación central de Meta y suscribirse al evento messages. No necesitas compartir la clave secreta de la aplicación.</p><p className="text-sm">Los mensajes recibidos se asignan al negocio según el identificador del número. Los envíos requieren autorización y configuración adicional.</p><a className="text-sm underline" href="#whatsapp-inbox">Consultar bandeja de WhatsApp</a></div>
+    <div className="rounded-xl border p-4 space-y-2"><h3 className="font-semibold">WhatsApp Business · recepción de mensajes</h3><p className="text-sm">Conecta y verifica el número de tu empresa en el formulario de WhatsApp. El administrador general debe configurar el webhook de la aplicación central de Meta y suscribirse al evento messages. No necesitas compartir la clave secreta de la aplicación.</p><p className="text-sm">Los mensajes recibidos se asignan al negocio según el identificador del número. Los envíos requieren autorización y configuración adicional.</p><a className="text-sm underline" href={"/workspace?org="+encodeURIComponent(org)+"&section=whatsapp"}>Consultar bandeja de WhatsApp</a></div>
     <p>Conecta las cuentas de tu empresa. Puedes utilizar la configuración manual; no compartas contraseñas. Guardar no activa publicaciones ni envíos.</p>
     <div className="rounded-xl border p-4 space-y-2">
       <h3 className="font-semibold">Conexión centralizada de Meta</h3>
       <p className="text-sm">Facebook e Instagram: autoriza tus cuentas desde Meta. Selecciona las cuentas que deseas conectar. Guardar no activa publicaciones ni envíos.</p>
+      <p role="status" className="text-sm">{metaReady?"Configuración central disponible. Falta autorizar las cuentas en Meta.":"Configuración central incompleta o inválida. Contacta con la administración; puedes usar la conexión manual."}</p>
       <form method="post" action="/api/integrations/meta/start">
         <input type="hidden" name="org" value={org}/>
-        <button className="rounded bg-brand-green px-4 py-2 text-white">Conectar con Meta</button>
+        <button disabled={!metaReady} className="rounded bg-brand-green px-4 py-2 text-white disabled:opacity-50">Conectar con Meta</button>
       </form>
     </div>
     {feedback==='meta_discovered'&&<div className="rounded-xl border p-4 space-y-3">
