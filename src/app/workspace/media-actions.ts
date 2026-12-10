@@ -20,7 +20,7 @@ export async function uploadPublicationMedia(form:FormData) {
   ]);
   if(member.error||organization.error||!['owner','admin'].includes(member.data?.role??'')||organization.data?.status!=='active') throw new Error('FORBIDDEN');
   const file=form.get('image');
-  if(!(file instanceof File)||file.type!=='image/jpeg'||file.size<4||file.size>5*1024*1024) throw new Error('INVALID_IMAGE');
+  if(!(file instanceof File)||file.type!=='image/jpeg'||file.size<4||file.size>900*1024) throw new Error('INVALID_IMAGE');
   const bytes=new Uint8Array(await file.arrayBuffer());
   if(bytes[0]!==255||bytes[1]!==216||bytes[2]!==255||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217) throw new Error('INVALID_JPEG');
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
