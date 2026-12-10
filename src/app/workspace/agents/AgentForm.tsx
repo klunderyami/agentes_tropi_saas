@@ -1,5 +1,6 @@
 'use client';
 import { useActionState, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { managePublication } from '../publication-actions';
 import { runAgentAction, type RunState } from './actions';
 
@@ -29,13 +30,25 @@ export function AgentForm({ org, agent, initialKey, sources = [], conversations 
       <button disabled={pending} className="rounded bg-brand-green px-5 py-3 text-white disabled:opacity-50">{pending ? 'Procesando…' : 'Ejecutar agente'}</button>
     </form>
     {state.error && <p role="alert" className="rounded bg-amber-50 p-3 text-amber-900">{state.error}</p>}
-    {state.text && <AgentResult text={state.text} org={org}/>}
+    {state.text && <AgentResult key={key} text={state.text} org={org}/>}
   </section>;
 }
 
 // Render model output as text only: never interpret HTML or executable markup.
 function AgentResult({text,org}:{text:string;org:string}) {
   const lines=text.split(/\r?\n/);
+  const notePattern=/^\s*(?:#{1,6}\s+)?(?:\*\*)?(concepto visual|idea visual|horario sugerido|llamada a la acci[oó]n|cta|notas|recomendaciones)(?:\*\*)?\s*(?::\s*(?:\*\*)?\s*(.*)|$)/i;
+  const headingIndex=lines.findIndex(l=>/^\s*(?:#{1,6}\s+|\*\*)(?:texto|copy|caption|texto de la publicaci[oó]n|publicaci[oó]n)(?:\*\*)?\s*:?\s*$/i.test(l));
+  const noteIndex=lines.findIndex((l,i)=>i>headingIndex&&notePattern.test(l));
+  if(headingIndex>=0&&noteIndex>headingIndex&&!lines.some(l=>l.trim().startsWith('|'))){
+    const body=lines.slice(headingIndex+1,noteIndex).join('\n').trim().replace(/^"|"$/g,'');
+    const notes=lines.slice(noteIndex).join('\n').trim();
+    if(body)return <article className="space-y-5">
+      <div className="tropi-hero"><p className="tropi-kicker">Tropi Intelligence</p><h2 className="text-2xl font-bold">Publicación lista para revisión</h2><p>Borrador · No publicado</p></div>
+      <section className="card space-y-4 p-5"><h3 className="text-lg font-bold">Contenido de la publicación</h3><p className="whitespace-pre-wrap break-words">{body}</p><PublicationTransfer org={org} body={body} platform=""/></section>
+      <aside className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950"><h3 className="font-bold">Notas del agente · No se publican</h3><p className="mt-3 whitespace-pre-wrap break-words">{notes.replace(/\*\*/g,'')}</p></aside>
+    </article>;
+  }
   const sections:{title:string;lines:string[]}[]=[{title:'Resultado de la tarea',lines:[]}];
   for(const line of lines){
     const heading=line.match(/^\s*(?:#{1,6}\s+(.+)|\*\*(.+?)\*\*\s*:?\s*)$/);
@@ -63,12 +76,11 @@ function AgentResult({text,org}:{text:string;org:string}) {
         <div className={hashtags?'flex flex-wrap gap-2':'space-y-3'}>{blocks.map((block,j)=>{
           if(block.kind==='text')return <p key={j} className={hashtags?'rounded-full border px-3 py-1 text-sm':'whitespace-pre-wrap break-words text-sm'}>{block.value.replace(/^\*\s+/,'')}</p>;
           const find=(pattern:RegExp)=>block.headers.findIndex(h=>pattern.test(h));
-          const cta=find(/llamada a la acci[oó]n|^cta$/i);
           const day=find(/^d[ií]a$/i),copy=find(/^(texto|copy|caption)$/i),visual=find(/concepto visual|idea visual/i),platform=find(/^plataforma$/i);
           if(day>=0&&copy>=0)return <div key={j} className="grid gap-4 xl:grid-cols-2">{block.rows.map((row,k)=><article key={k} className="overflow-hidden rounded-2xl border">
             <div className="bg-indigo-950 p-4 text-white"><p className="text-xs uppercase tracking-widest">{row[platform]??'Publicación'} · Borrador</p><h4 className="text-xl font-bold">{row[day]}</h4></div>
             <div className="space-y-3 p-4"><div className="rounded-xl bg-gradient-to-br from-indigo-100 to-violet-100 p-6 text-indigo-950"><p className="text-xs font-bold uppercase">Concepto visual · no es una imagen generada</p><p className="mt-2 text-lg font-semibold">{row[visual]??'Imagen pendiente'}</p></div><p className="text-xs font-bold uppercase">Ejemplo de publicación</p><p className="whitespace-pre-wrap break-words">{row[copy]}</p>
-            <dl className="grid gap-2 sm:grid-cols-2">{block.headers.map((h,n)=>n!==copy&&n!==visual&&n!==day?<div key={n}><dt className="text-xs font-semibold">{h}</dt><dd className="break-words text-sm">{row[n]??'—'}</dd></div>:null)}</dl>{row[copy]?.trim()&&<PublicationTransfer org={org} body={[row[copy],row[cta]].filter(Boolean).join('\n\n')} platform={row[platform]??''}/>}</div>
+            <dl className="grid gap-2 sm:grid-cols-2">{block.headers.map((h,n)=>n!==copy&&n!==visual&&n!==day?<div key={n}><dt className="text-xs font-semibold">{h}</dt><dd className="break-words text-sm">{row[n]??'—'}</dd></div>:null)}</dl>{row[copy]?.trim()&&<PublicationTransfer org={org} body={row[copy]} platform={row[platform]??''}/>}</div>
           </article>)}</div>;
           return <div key={j} className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{block.headers.map((h,n)=><th key={n} className="border-b p-2">{h}</th>)}</tr></thead><tbody>{block.rows.map((row,k)=><tr key={k}>{row.map((v,n)=><td key={n} className="border-b p-2">{v}</td>)}</tr>)}</tbody></table></div>;
         })}</div>
@@ -86,6 +98,11 @@ function PublicationTransfer({org,body,platform}:{org:string;body:string;platfor
     <label className="block text-sm font-semibold">Red de destino<select name="provider" value={provider} onChange={e=>setProvider(e.target.value)} className="mt-1 w-full rounded border p-2"><option value="facebook">Facebook</option><option value="instagram">Instagram</option></select></label>
     <label className="block text-sm font-semibold">Texto para el borrador<textarea name="body" value={content} onChange={e=>setContent(e.target.value)} required maxLength={provider==='instagram'?2200:10000} rows={4} className="mt-1 w-full rounded border p-2"/></label>
     <p className="text-xs">Se guardará como borrador para revisión. No se publicará ni se transferirán imágenes automáticamente. Solo propietarios y administradores pueden crear borradores.</p>
-    <button type="submit" disabled={!content.trim()||content.length>(provider==='instagram'?2200:10000)} className="btn-primary w-full justify-center">Enviar a Publicaciones</button>
+    <TransferButton invalid={!content.trim()||content.length>(provider==='instagram'?2200:10000)}/>
   </form>;
+}
+
+function TransferButton({invalid}:{invalid:boolean}){
+ const {pending}=useFormStatus();
+ return <button type="submit" disabled={invalid||pending} className="btn-primary w-full justify-center disabled:opacity-50">{pending?'Guardando…':'Aceptar y enviar a Publicaciones'}</button>;
 }
