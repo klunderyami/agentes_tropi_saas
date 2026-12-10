@@ -17,13 +17,31 @@ alter table public.media_usage_reservations enable row level security;
 revoke all on public.media_usage_reservations from public,anon,authenticated;
 grant select,insert,update on public.media_usage_reservations to service_role;
 create index media_usage_period_idx on public.media_usage_reservations(organization_id,kind,period_start,period_end);
+-- Explicit budgets, disabled by default until configured by platform administration.
+create table public.media_budget_config (
+ scope text primary key,
+ monthly_cap_microusd bigint not null check (monthly_cap_microusd >= 0),
+ enabled boolean not null default false
+);
+alter table public.media_budget_config enable row level security;
+revoke all on public.media_budget_config from public,anon,authenticated;
+grant select,insert,update on public.media_budget_config to service_role;
+insert into public.media_budget_config(scope,monthly_cap_microusd,enabled) values ('global',0,false);
 -- Reservation is deliberately not a provider authorization yet.
 -- Add trusted model pricing, tenant/global budget and settlement RPC before dispatch.
 create function public.reserve_image_quota(p_org uuid,p_actor uuid,p_key uuid,p_units integer,p_estimate bigint)
 returns uuid language plpgsql security invoker set search_path='' as $$
-declare cap integer; ps timestamptz; pe timestamptz; rid uuid;
+declare cap integer; ps timestamptz; pe timestamptz; rid uuid; global_cap bigint; tenant_cap bigint; month_start timestamptz;
 begin
  if p_key is null or p_units is null or p_units not between 1 and 10 or p_estimate is null or p_estimate<=0 then raise exception 'INVALID_REQUEST'; end if;
+ -- All media reservations must acquire the same global budget lock first.
+ select monthly_cap_microusd into global_cap from public.media_budget_config where scope='global' and enabled for update;
+ if global_cap is null or global_cap<=0 then raise exception 'MEDIA_BUDGET_DISABLED'; end if;
+ month_start:=date_trunc('month',now() at time zone 'UTC') at time zone 'UTC';
+ if (select coalesce(sum(greatest(estimated_cost_microusd,coalesce(actual_cost_microusd,0))),0) from public.media_usage_reservations where created_at>=month_start and status<>'nonbillable')+p_estimate>global_cap then raise exception 'GLOBAL_BUDGET_LIMIT'; end if;
+ select monthly_cap_microusd into tenant_cap from public.media_budget_config where scope=p_org::text and enabled for update;
+ if tenant_cap is null or tenant_cap<=0 then raise exception 'TENANT_BUDGET_DISABLED'; end if;
+ if (select coalesce(sum(greatest(estimated_cost_microusd,coalesce(actual_cost_microusd,0))),0) from public.media_usage_reservations where organization_id=p_org and created_at>=month_start and status<>'nonbillable')+p_estimate>tenant_cap then raise exception 'TENANT_BUDGET_LIMIT'; end if;
  perform 1 from public.organizations where id=p_org and status='active' for update;
  if not found then raise exception 'INACTIVE_ORGANIZATION'; end if;
  if not exists(select 1 from public.organization_members where organization_id=p_org and user_id=p_actor and role in ('owner','admin')) then raise exception 'FORBIDDEN'; end if;
