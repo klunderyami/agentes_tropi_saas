@@ -1,0 +1,44 @@
+import 'server-only';
+import { createClient } from '@supabase/supabase-js';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { managePublication } from './publication-actions';
+
+const labels:Record<string,string>={draft:'Borrador',approved:'Aprobada',scheduled:'Programada',sending:'En ejecución',published:'Publicada',failed:'Fallida',uncertain:'Resultado incierto',cancelled:'Cancelada'};
+export async function PublicationManagement({org,feedback}:{org:string;feedback?:string}) {
+ const session=await createSupabaseServerClient();
+ const {data:{user},error}=await session.auth.getUser();
+ if(error||!user) return null;
+ const [member,organization]=await Promise.all([
+ session.from('organization_members').select('role').eq('organization_id',org).eq('user_id',user.id).maybeSingle(),
+ session.from('organizations').select('status').eq('id',org).maybeSingle()
+ ]);
+ if(member.error||organization.error||!['owner','admin'].includes(member.data?.role??'')||organization.data?.status!=='active') return null;
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!url||!key) return <p>Publicaciones no configuradas.</p>;
+ const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+ const {data,error:loadError}=await db.from('social_publications').select('id,provider,body,status,scheduled_at,external_id,created_at').eq('organization_id',org).order('created_at',{ascending:false}).limit(50);
+ return <section id="publications" className="card space-y-5 p-6">
+ <h2 className="text-xl font-bold">Centro de publicaciones</h2>
+ <p className="text-sm">Prepara, aprueba y programa contenido. El envío real aún no está habilitado.</p>
+ {feedback==='saved'&&<p role="status">Cambios guardados.</p>}
+ {feedback==='error'&&<p role="alert">No se pudo completar la operación. Revisa los datos y permisos.</p>}
+ <form action={managePublication} className="grid gap-3">
+ <input type="hidden" name="org" value={org}/><input type="hidden" name="operation" value="create"/>
+ <label>Red social<select name="provider" className="block w-full rounded border p-2"><option value="facebook">Facebook</option><option value="instagram">Instagram (borrador de texto)</option></select></label>
+ <label>Contenido<textarea name="body" required maxLength={10000} rows={4} className="block w-full rounded border p-3"/></label>
+ <button className="rounded bg-brand-green px-4 py-2 text-white">Guardar borrador</button>
+ </form>
+ <h3 className="font-bold">Últimas 50 publicaciones</h3>
+ {loadError?<p role="alert">No se pudieron cargar las publicaciones.</p>:!data?.length?<p>No hay publicaciones.</p>:data.map(row=><article key={row.id} className="space-y-3 rounded-xl border p-4">
+ <p className="font-semibold">{row.provider} · {labels[row.status]??row.status}</p>
+ <p className="whitespace-pre-wrap break-words">{row.body}</p>
+ {row.scheduled_at&&<p className="text-sm">Programada (UTC): {new Date(row.scheduled_at).toISOString()}</p>}
+ {row.external_id&&<p className="text-xs">Referencia: {row.external_id}</p>}
+ {row.status==='draft'&&<form action={managePublication} className="space-y-2">
+ <input type="hidden" name="org" value={org}/><input type="hidden" name="id" value={row.id}/><input type="hidden" name="operation" value="approve"/>
+ <label className="block text-sm">Fecha opcional con zona horaria (ISO 8601)<input name="schedule" placeholder="2027-01-15T10:00:00-06:00" className="block w-full rounded border p-2"/></label>
+ <button className="rounded border px-3 py-2">Aprobar / programar</button></form>}
+ {['draft','approved','scheduled'].includes(row.status)&&<form action={managePublication}><input type="hidden" name="org" value={org}/><input type="hidden" name="id" value={row.id}/><input type="hidden" name="operation" value="cancel"/><button className="rounded border px-3 py-2">Cancelar</button></form>}
+ </article>)}
+ </section>;
+}
