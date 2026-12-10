@@ -16,6 +16,7 @@ export async function IntegrationManagement({org,feedback}:{org:string;feedback?
   const choices=feedback==='meta_discovered'?await loadMetaChoices(org):[];
   return <section id="integrations" className="card space-y-4 p-6">
     <h2 className="text-xl font-bold">Redes sociales e integraciones</h2>
+    <div className="rounded-xl border p-4 space-y-2"><h3 className="font-semibold">WhatsApp Business · recepción de mensajes</h3><p className="text-sm">Conecta y verifica el número de tu empresa en el formulario de WhatsApp. El administrador general debe configurar el webhook de la aplicación central de Meta y suscribirse al evento messages. No necesitas compartir la clave secreta de la aplicación.</p><p className="text-sm">Los mensajes recibidos se asignan al negocio según el identificador del número. Los envíos requieren autorización y configuración adicional.</p><a className="text-sm underline" href="#whatsapp-inbox">Consultar bandeja de WhatsApp</a></div>
     <p>Conecta las cuentas de tu empresa. Puedes utilizar la configuración manual; no compartas contraseñas. Guardar no activa publicaciones ni envíos.</p>
     <div className="rounded-xl border p-4 space-y-2">
       <h3 className="font-semibold">Conexión centralizada de Meta</h3>
