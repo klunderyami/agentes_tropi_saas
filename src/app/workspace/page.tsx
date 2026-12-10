@@ -87,7 +87,8 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const modules=Array.from(new Set(agents.map(a=>a.module).filter(Boolean)));
   const filtered=agents.filter(a=>(!query || [a.name,a.description,a.external_code].join(' ').toLocaleLowerCase('es').includes(query)) && (!params.module || a.module===params.module) && (params.access!=='available' || permitted.has(a.key)));
   const section=params.section??(params.publication||params.month?'publications':params.integration?'networks':params.members||params.saved?'business':params.q||params.module||params.access?'agents':'home');
-  const navigation=[['home','Inicio'],['agents','Agentes IA'],['activity','Actividad'],['business','Mi empresa'],['whatsapp','WhatsApp'],...(editable?[['publications','Publicaciones'],['networks','Centro de redes']]:[])];
+  const plans=section==='plans'?await supabase.from('subscription_plans').select('key,name,description,price_cents,currency,limits').eq('is_public',true).order('sort_order'):null;
+  const navigation=[['home','Inicio'],['agents','Agentes IA'],['activity','Actividad'],['plans','Planes y suscripciones'],['business','Mi empresa'],['whatsapp','WhatsApp'],...(editable?[['publications','Publicaciones'],['networks','Centro de redes']]:[])];
   const sectionHref=(s:string)=>'/workspace?org='+selectedId+'&section='+s;
   return <div className="tropi-shell"><aside className="tropi-sidebar"><Link href="/" className="tropi-brand">✦ Tropi Intelligence<span>AI SUITE</span></Link><details open className="space-y-3"><summary className="cursor-pointer font-semibold">Menú empresarial</summary><nav className="tropi-nav" aria-label="Secciones">{navigation.map(([key,label])=><Link key={key} href={sectionHref(key)} aria-current={section===key?'page':undefined} className={section===key?'font-bold underline':''}>{label}</Link>)}</nav></details><Link href="/workspace" className="tropi-side-link">Espacio empresarial</Link><form action="/auth/signout" method="post"><button className="tropi-side-link">Cerrar sesión</button></form></aside><main className="min-w-0 space-y-8 p-5 md:p-8">
     <header className="tropi-hero">
@@ -110,6 +111,23 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       <div className="card tropi-metric p-5"><p>Agentes incluidos</p><strong className="text-3xl">{agents.filter(a=>a.tier==='included').length}</strong></div>
       <div className="card tropi-metric p-5"><p>Agentes premium</p><strong className="text-3xl">{agents.filter(a=>a.tier==='premium').length}</strong></div>
       <div className="card tropi-metric p-5"><p>Permisos vigentes</p><strong className="text-3xl">{permitted.size}</strong></div>
+    </section>}
+    {section==='plans'&&<section className="space-y-5">
+      <h2 className="text-2xl font-bold">Planes y suscripciones</h2>
+      <div className="card p-5"><h3 className="font-bold">Acceso actual de tu empresa</h3><p className="text-3xl font-bold">{permitted.size} agentes con permiso vigente</p><p className="text-sm">Los permisos administrativos y de prueba no equivalen a una suscripción pagada.</p></div>
+      <p className="text-sm">Consulta las opciones comerciales. La contratación y los cobros todavía no están habilitados. Los límites anunciados están pendientes de aplicación automática.</p>
+      {plans?.error?<p role="alert">No se pudieron consultar los planes.</p>:<div className="grid gap-4 lg:grid-cols-3">{plans?.data?.map(plan=>{
+        const keys=Array.isArray(plan.limits?.agent_keys)?plan.limits.agent_keys:[];
+        const included=agents.filter(a=>keys.includes(a.key));
+        return <article key={plan.key} className="card space-y-4 p-6">
+          <h3 className="text-xl font-bold">{plan.name}</h3><p className="text-sm">{plan.description}</p>
+          <p className="text-3xl font-bold">{plan.price_cents===null?'Por definir':new Intl.NumberFormat('es-MX',{style:'currency',currency:plan.currency,maximumFractionDigits:2}).format(plan.price_cents/100)} <span className="text-sm font-normal">{plan.currency} / mes</span></p>
+          <p className="font-semibold">{included.length} agentes</p><p>{plan.limits?.max_runs_per_month} ejecuciones mensuales</p><p>{plan.limits?.max_organizations} empresas</p>
+          <details><summary className="cursor-pointer font-semibold">Ver agentes incluidos</summary><ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{included.map(a=><li key={a.key}>{a.name}</li>)}</ul></details>
+          <button disabled className="btn-primary w-full justify-center">Contratación próximamente</button>
+        </article>;
+      })}</div>}
+      <div className="card space-y-2 p-5"><h3 className="font-bold">Agentes adicionales</h3><p>Consulta los especialistas premium en el catálogo. La compra individual aún no está habilitada.</p><Link href={sectionHref('agents')} className="inline-block rounded border px-4 py-2">Explorar agentes</Link></div>
     </section>}
     {section==='business'&&<section id="business" className="card space-y-3 p-6">
       <h2 className="text-xl font-bold">Perfil empresarial</h2>
