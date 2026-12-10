@@ -9,7 +9,7 @@ import { PendingInvitations, type PendingInvitation } from './PendingInvitations
 
 export const dynamic = 'force-dynamic';
 
-type Params = { q?: string; module?: string; access?: string; org?: string; saved?: string; error?: string; members?: string; integration?: string; publication?: string };
+type Params = { q?: string; module?: string; access?: string; org?: string; saved?: string; error?: string; members?: string; integration?: string; publication?: string; month?: string };
 const errors: Record<string,string> = {
   organization: 'No se pudo crear la empresa. Comprueba si ya tienes una organización como propietario.',
   forbidden: 'No tienes permisos para esta acción.',
@@ -155,7 +155,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         <p className="whitespace-pre-wrap break-words text-sm">{message.text_body??'Mensaje no textual: solo se conserva su tipo.'}</p>
       </li>)}</ul>:<p>Aún no hay mensajes recibidos.</p>}
     </section>
-    {editable && <PublicationManagement org={selectedId} feedback={params.publication} />}
+    {editable && <PublicationManagement org={selectedId} feedback={params.publication} month={params.month} />}
     {editable && <div id="settings"><IntegrationManagement org={selectedId} feedback={params.integration} /></div>}
     {editable && <MemberManagement organizationId={selectedId} actorRole={membership.role} />}
     <form action="/auth/signout" method="post"><button className="rounded border px-4 py-2 text-sm">Cerrar sesión</button></form>
