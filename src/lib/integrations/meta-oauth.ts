@@ -39,6 +39,6 @@ export function readMetaState(value: string): MetaState {
 export function metaAuthorizationUrl(state: string) {
   const config = metaOAuthConfig();
   const url = new URL('https://www.facebook.com/' + config.version + '/dialog/oauth');
-  url.search = new URLSearchParams({client_id:config.appId,redirect_uri:config.redirectUri,response_type:'code',state,scope:'pages_show_list,pages_read_engagement,instagram_basic'}).toString();
+  url.search = new URLSearchParams({client_id:config.appId,redirect_uri:config.redirectUri,response_type:'code',state,scope:'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish'}).toString();
   return url;
 }
