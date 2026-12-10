@@ -36,6 +36,8 @@ export default async function AgentPage({params,searchParams}:{params:Promise<{a
     db.from('organization_agent_entitlements').select('agent_key,starts_at,expires_at').eq('organization_id',org)
   ]);
   const validKeys=new Set((sourcePermissions.data??[]).filter(e=>Date.parse(e.starts_at)<=Date.now()&&(!e.expires_at||Date.parse(e.expires_at)>Date.now())).map(e=>e.agent_key));
+  const targetCatalog=await db.from('agent_catalog').select('key,name').not('external_code','is',null);
+  const targets=(targetCatalog.data??[]).filter(t=>t.key!==agent&&validKeys.has(t.key)).map(t=>({key:t.key,label:t.name}));
   const sources=(sourceRuns.data??[]).flatMap(run=>{
     const source=sourceAgents.data?.find(a=>a.id===run.organization_agent_id&&a.agent_key!==agent&&validKeys.has(a.agent_key));
     return source?[{id:run.id,label:(source.display_name||source.agent_key)+' · '+new Date(run.created_at).toLocaleString('es-MX')}]:[];
@@ -59,7 +61,7 @@ export default async function AgentPage({params,searchParams}:{params:Promise<{a
       </form>
     </details>}
     {allowed&&<p role="status" className="card p-4 text-sm">{aiReady?'Motor IA configurado. La conexión real se comprueba al ejecutar una tarea.':'Motor IA no disponible: falta configuración válida del servidor. Contacta con administración.'}</p>}
-    {allowed&&aiReady?<AgentForm org={org} agent={agent} initialKey={randomUUID()} sources={sources} conversations={conversations}/>:!allowed?<p className="card p-5">Agente sin permiso vigente o desactivado.</p>:null}
+    {allowed&&aiReady?<AgentForm org={org} agent={agent} initialKey={randomUUID()} sources={sources} conversations={conversations} targets={targets} initialSource={sources.some(s=>s.id===source)?source:undefined}/>:!allowed?<p className="card p-5">Agente sin permiso vigente o desactivado.</p>:null}
     <section className="space-y-3"><h2 className="text-xl font-bold">Historial de ejecuciones</h2>
       {history?.error?<p>No se pudo cargar el historial.</p>:history?.data?.length?history.data.map(r=><details key={r.id} className="card p-4"><summary>{r.status} · {new Date(r.created_at).toLocaleString('es-MX')}</summary><p className="whitespace-pre-wrap break-words">{typeof r.input?.request==='string'?r.input.request:''}</p><p className="whitespace-pre-wrap break-words">{typeof r.output?.text==='string'?r.output.text:''}</p><p className="text-xs">Tokens: {r.tokens_input??'No informado'} / {r.tokens_output??'No informado'}</p></details>):<p>Sin ejecuciones registradas.</p>}
     </section>
