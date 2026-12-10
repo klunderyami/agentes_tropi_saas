@@ -23,7 +23,11 @@ export async function POST(request: NextRequest) {
     response.cookies.set('tropi_meta_state',state,{httpOnly:true,secure:true,sameSite:'lax',path:'/api/integrations/meta/callback',maxAge:600});
     response.headers.set('Cache-Control','no-store');
     return response;
-  } catch {
-    return new NextResponse('Conexión Meta no disponible',{status:503});
+  } catch (error) {
+    const code=error instanceof Error?error.message:'';
+    const known=['META_APP_ID_INVALID','META_APP_SECRET_MISSING','META_GRAPH_API_VERSION_INVALID','META_OAUTH_ORIGIN_MISSING','INVALID_META_ORIGIN'];
+    const diagnostic=known.includes(code)?code:'META_START_FAILED';
+    console.warn('Meta OAuth start:',diagnostic);
+    return new NextResponse('Conexión Meta no disponible. Código de diagnóstico: '+diagnostic,{status:503,headers:{'Cache-Control':'no-store'}});
   }
 }
