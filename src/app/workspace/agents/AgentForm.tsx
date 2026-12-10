@@ -4,7 +4,7 @@ import { useFormStatus } from 'react-dom';
 import { managePublication } from '../publication-actions';
 import { runAgentAction, type RunState } from './actions';
 
-export function AgentForm({ org, agent, initialKey, sources = [], conversations = [] }: { org: string; agent: string; initialKey: string; sources?: {id:string;label:string}[]; conversations?: {id:string;label:string}[] }) {
+export function AgentForm({ org, agent, initialKey, sources = [], conversations = [], initialSource, targets = [] }: { org: string; agent: string; initialKey: string; initialSource?:string; targets?:{key:string;label:string}[]; sources?: {id:string;label:string}[]; conversations?: {id:string;label:string}[] }) {
   const [key, setKey] = useState(initialKey);
   const [state, action, pending] = useActionState<RunState, FormData>(async (previous, form) => {
     const next = await runAgentAction(previous, form);
@@ -20,7 +20,7 @@ export function AgentForm({ org, agent, initialKey, sources = [], conversations 
         <textarea name="request" required maxLength={8000} rows={6} disabled={pending} className="mt-2 w-full rounded border p-3" placeholder="Describe tu objetivo y los datos relevantes. No incluyas contraseñas ni secretos." />
       </label>
       {sources.length>0&&<label className="block">Colaborar con otro agente (opcional)
-        <select name="source_run" className="mt-2 w-full rounded border p-2"><option value="">Sin colaboración</option>{sources.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select>
+        <select defaultValue={initialSource??""} name="source_run" className="mt-2 w-full rounded border p-2"><option value="">Sin colaboración</option>{sources.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select>
       </label>}
       {conversations.length>0&&<label className="block">Conversación de WhatsApp (opcional)
         <select name="conversation" className="mt-2 w-full rounded border p-2"><option value="">Sin conversación</option>{conversations.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select>
@@ -31,6 +31,7 @@ export function AgentForm({ org, agent, initialKey, sources = [], conversations 
     </form>
     {state.error && <p role="alert" className="rounded bg-amber-50 p-3 text-amber-900">{state.error}</p>}
     {state.text && <AgentResult key={key} text={state.text} org={org}/>}
+    {state.runId&&targets.length>0&&<section className="card space-y-3 p-4"><h3 className="font-bold">Continuar con otro agente</h3><p className="text-sm">Selecciona un agente autorizado. No se ejecutará automáticamente.</p>{targets.map(t=><a className="block rounded border p-3" key={t.key} href={"/workspace/agents/"+encodeURIComponent(t.key)+"?org="+encodeURIComponent(org)+"&source="+encodeURIComponent(state.runId!)}>{t.label} →</a>)}</section>}
   </section>;
 }
 
