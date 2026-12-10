@@ -31,7 +31,7 @@ export async function managePublication(form:FormData) {
     status='saved';
   } catch { status='error'; }
   revalidatePath('/workspace');
-  redirect('/workspace?org='+org+'&publication='+status+'#publications');
+  redirect('/workspace?org='+org+'&section=publications&publication='+status+'#publications');
 }
 
 export async function sendApprovedPublication(form:FormData) {
@@ -57,5 +57,5 @@ export async function sendApprovedPublication(form:FormData) {
   status=await executeFacebookPublication(org,id);
  } catch { status='error'; }
  revalidatePath('/workspace');
- redirect('/workspace?org='+org+'&publication='+encodeURIComponent(status)+'#publications');
+ redirect('/workspace?org='+org+'&section=publications&publication='+encodeURIComponent(status)+'#publications');
 }
