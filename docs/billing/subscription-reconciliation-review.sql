@@ -29,9 +29,15 @@ begin
  insert into public.subscriptions(organization_id,plan_key,provider,provider_subscription_id,provider_customer_id,status,current_period_start,current_period_end,cancel_at_period_end)
  values(p_org,'basico','stripe',p_subscription,p_customer,mapped,p_start,p_end,coalesce(p_cancel,false))
  on conflict(provider,provider_subscription_id) do update set status=excluded.status,current_period_start=excluded.current_period_start,current_period_end=excluded.current_period_end,cancel_at_period_end=excluded.cancel_at_period_end,updated_at=now();
+ -- Remove only included grants whose timestamps match this organization's trial.
+ -- Do not touch permanent included grants or independent purchases/admin grants.
+ delete from public.organization_agent_entitlements e using public.billing_trials t
+ where e.organization_id=p_org and t.organization_id=p_org
+ and e.source='included' and e.starts_at=t.starts_at and e.expires_at=t.ends_at;
  if mapped='active' then
  select limits->'agent_keys' into keys from public.subscription_plans where key='basico';
  if keys is null or jsonb_typeof(keys)<>'array' or jsonb_array_length(keys)<>10 then raise exception 'INVALID_PLAN'; end if;
+ if (select count(*) from public.agent_catalog c where c.external_code is not null and keys ? c.key)<>10 then raise exception 'INVALID_PLAN_AGENTS'; end if;
  insert into public.organization_agent_entitlements(organization_id,agent_key,source,starts_at,expires_at)
  select p_org,k,'subscription',p_start,p_end from jsonb_array_elements_text(keys) as t(k)
  on conflict(organization_id,agent_key) do update set starts_at=excluded.starts_at,expires_at=excluded.expires_at
