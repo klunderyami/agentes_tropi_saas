@@ -23,6 +23,8 @@ begin
  insert into public.billing_processed_events(event_id) values(p_event) on conflict do nothing;
  if not found then return; end if;
  if a.observed_at>=p_observed_at then return; end if;
+ -- A terminal attempt is immutable; late events must not revoke a newer subscription.
+ if a.status='expired' and a.subscription_id=p_subscription then return; end if;
  if exists(select 1 from public.subscriptions where provider='stripe' and provider_subscription_id=p_subscription and (organization_id<>p_org or provider_customer_id is distinct from p_customer)) then raise exception 'SUBSCRIPTION_MISMATCH'; end if;
  if exists(select 1 from public.subscriptions where organization_id=p_org and status<>'canceled' and (provider<>'stripe' or provider_subscription_id is distinct from p_subscription)) then raise exception 'SUBSCRIPTION_CONFLICT'; end if;
  mapped:=case when p_status in ('canceled','incomplete_expired') then 'canceled' when p_status='active' and p_eligible is true and p_start<=now() and p_end>now() then 'active' when p_status in ('paused','unpaid') then 'paused' when p_status in ('incomplete','trialing') then 'incomplete' else 'past_due' end;
