@@ -1,0 +1,47 @@
+import { createClient } from '@supabase/supabase-js';
+import { verifyStripeEvent } from '@/lib/billing/stripe-signature';
+import { readEmprendedorSubscription } from '@/lib/billing/stripe-subscription';
+
+export const runtime = 'nodejs';
+export async function POST(request: Request) {
+  if (process.env.STRIPE_BILLING_ENABLED !== 'true') return new Response(null,{status:503});
+  let event;
+  try {
+    const signature = request.headers.get('stripe-signature');
+    if (!signature || !request.body) return new Response(null,{status:400});
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 1048576) { await reader.cancel(); return new Response(null,{status:413}); }
+      chunks.push(value);
+    }
+    event = verifyStripeEvent(Buffer.concat(chunks),signature);
+  } catch { return new Response(null,{status:400}); }
+  try {
+    const object = event.object as {id?: string; subscription?: string; parent?: {subscription_details?: {subscription?: string}}};
+    let id: string | undefined;
+    if (['customer.subscription.created','customer.subscription.updated','customer.subscription.deleted'].includes(event.type)) id = object.id;
+    else if (['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)) id = object.subscription;
+    else if (['invoice.paid','invoice.payment_failed'].includes(event.type)) id = object.parent?.subscription_details?.subscription;
+    else return new Response(null,{status:200});
+    if (!id) return new Response(null,{status:422});
+    const observedAt = new Date().toISOString();
+    const sub = await readEmprendedorSubscription(id);
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!url || !key) throw new Error('DB_UNAVAILABLE');
+    const db = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+    const {error} = await db.rpc('reconcile_emprendedor_subscription',{
+      p_event:event.id,p_org:sub.organizationId,p_attempt:sub.attemptId,
+      p_subscription:sub.subscriptionId,p_customer:sub.customerId,
+      p_status:sub.status,p_eligible:sub.eligible,p_start:sub.periodStart,
+      p_end:sub.periodEnd,p_cancel:sub.cancelAtPeriodEnd,p_observed_at:observedAt
+    });
+    if (error) throw new Error('RECONCILIATION_FAILED');
+    return new Response(null,{status:200});
+  } catch { return new Response(null,{status:503}); }
+}
