@@ -18,6 +18,8 @@ export async function GET(request:Request){
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const stale=await db.from('billing_notification_outbox').update({status:'uncertain'}).eq('status','sending').lt('claimed_at',new Date(Date.now()-900000).toISOString());
  if(stale.error) return new Response(null,{status:503});
+ const enqueue=await db.rpc('enqueue_trial_notifications');
+ if(enqueue.error) return new Response(null,{status:503});
  const claimed=await db.rpc('claim_billing_notifications');
  if(claimed.error||!Array.isArray(claimed.data)) return new Response(null,{status:503});
  let sent=0,failed=0;
