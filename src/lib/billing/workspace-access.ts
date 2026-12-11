@@ -4,7 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { trialAccess } from './trial-policy';
 
 type State = 'trial'|'paid'|'blocked'|'pilot'|'unavailable';
-const result = (state:State,remainingDays=0,remainingRuns=0)=>({state,remainingDays,remainingRuns});
+const result = (state:State,remainingDays=0,remainingRuns=0,manageSubscription=false)=>({state,remainingDays,remainingRuns,manageSubscription});
 export async function workspaceBillingAccess(org:string) {
  const session=await createSupabaseServerClient();
  const {data:{user},error}=await session.auth.getUser();
@@ -16,7 +16,7 @@ export async function workspaceBillingAccess(org:string) {
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!key) return result('unavailable');
  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
- const subscriptions=await db.from('subscriptions').select('status,plan_key,current_period_start,current_period_end').eq('organization_id',org);
+ const subscriptions=await db.from('subscriptions').select('status,plan_key,current_period_start,current_period_end,provider,provider_customer_id').eq('organization_id',org);
  if(subscriptions.error) return result('unavailable');
  const now=Date.now();
  const active=(subscriptions.data??[]).filter(s=>s.status==='active'&&Date.parse(s.current_period_start)<=now&&Date.parse(s.current_period_end)>now);
@@ -28,7 +28,11 @@ export async function workspaceBillingAccess(org:string) {
  if(runs.error||runs.count===null) return result('unavailable');
  return result('paid',Math.ceil((Date.parse(s.current_period_end)-now)/86400000),Math.max(0,300-runs.count));
  }
- if(subscriptions.data?.length) return result('blocked');
+ if(subscriptions.data?.length) {
+ const manageable=subscriptions.data.filter(s=>s.provider==='stripe'&&['active','past_due','trialing','paused','incomplete'].includes(s.status)&&s.provider_customer_id);
+ if(manageable.length>1) return result('unavailable');
+ return result('blocked',0,0,manageable.length===1);
+ }
  const trial=await db.from('billing_trials').select('starts_at,ends_at,used_runs').eq('organization_id',org).maybeSingle();
  if(trial.error) return result('unavailable');
  const t=trialAccess(trial.data?{startsAt:trial.data.starts_at,endsAt:trial.data.ends_at,usedRuns:trial.data.used_runs}:null,now);
