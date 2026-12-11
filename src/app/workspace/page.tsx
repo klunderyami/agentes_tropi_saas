@@ -87,13 +87,16 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const billing = process.env.BILLING_ACCESS_ENABLED === 'true' ? await workspaceBillingAccess(selectedId) : null;
   if (billing && (billing.state==='blocked'||billing.state==='unavailable'||(billing.state!=='pilot'&&billing.remainingRuns===0))) permitted.clear();
   const agents=catalog.data??[];
-  const query=(params.q??'').slice(0,120).toLocaleLowerCase('es');
-  const modules=Array.from(new Set(agents.map(a=>a.module).filter(Boolean)));
-  const filtered=agents.filter(a=>(!query || [a.name,a.description,a.external_code].join(' ').toLocaleLowerCase('es').includes(query)) && (!params.module || a.module===params.module) && (params.access!=='available' || permitted.has(a.key)));
-  const section=params.section??(params.publication||params.month?'publications':params.integration?'networks':params.members||params.saved?'business':params.q||params.module||params.access?'agents':'home');
+  const {data: disabledRows,error: disabledError}=await supabase.from('organization_agents').select('agent_key').eq('organization_id',selectedId).eq('enabled',false);
+  if(disabledError) return <main className="p-8">No se pudo verificar el estado de los agentes.</main>;
+  const disabledKeys=new Set((disabledRows??[]).map(a=>a.agent_key));
+  const activeAgents=agents.filter(a=>permitted.has(a.key)&&!disabledKeys.has(a.key)&&a.status==='active');
+  const lockedAgents=agents.filter(a=>!permitted.has(a.key)&&a.status==='active');
+  const requestedSection=params.section??(params.publication||params.month?'publications':params.integration?'networks':params.members||params.saved?'business':params.q||params.module||params.access?'publications':'home');
+  const section=requestedSection==='agents'?(params.purchase?'plans':'publications'):requestedSection;
   const plans=section==='plans'?await supabase.from('subscription_plans').select('key,name,description,price_cents,currency,limits').eq('is_public',true).order('sort_order'):null;
 
-  const navigation=[['home','Inicio'],['agents','Agentes IA'],['activity','Actividad'],['plans','Planes y suscripciones'],['business','Mi empresa'],['whatsapp','WhatsApp'],...(editable?[['publications','Publicaciones'],['networks','Centro de redes']]:[])];
+  const navigation=[['home','Inicio'],['publications','Publicaciones'],['activity','Actividad'],['plans','Planes y suscripciones'],['business','Mi empresa'],['whatsapp','WhatsApp'],...(editable?[['networks','Centro de redes']]:[])];
   const sectionHref=(s:string)=>'/workspace?org='+selectedId+'&section='+s;
   return <div className="tropi-shell"><aside className="tropi-sidebar"><Link href="/" className="tropi-brand">✦ Tropi Intelligence<span>AI SUITE</span></Link><details open className="space-y-3"><summary className="cursor-pointer font-semibold">Menú empresarial</summary><nav className="tropi-nav" aria-label="Secciones">{navigation.map(([key,label])=><Link key={key} href={sectionHref(key)} aria-current={section===key?'page':undefined} className={section===key?'font-bold underline':''}>{label}</Link>)}</nav></details><Link href="/workspace" className="tropi-side-link">Espacio empresarial</Link><form action="/auth/signout" method="post"><button className="tropi-side-link">Cerrar sesión</button></form></aside><main className="min-w-0 space-y-8 p-5 md:p-8">
     <header className="tropi-hero">
@@ -102,7 +105,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       <p className="text-sm">Empresa: {organization.status}. Motor de ejecución en beta.</p>
     </header>
     {platformAdmin === true && <Link href="/platform" className="inline-block rounded border px-4 py-2">Administración global</Link>}
-    {section==="home" && billing?.state==="trial" && <section className="card space-y-4 p-6"><h2 className="text-xl font-bold">Comienza a trabajar con tu equipo de IA</h2><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border p-4"><strong>1. Empresa creada</strong><p className="mt-2 text-sm">Tu espacio ya está disponible.</p></div><Link href={sectionHref("business")} className="rounded-xl border p-4"><strong>2. Completa tu perfil</strong><p className="mt-2 text-sm">Agrega información para personalizar tus resultados.</p></Link><Link href={sectionHref("agents")+"&access=available"} className="rounded-xl border p-4"><strong>3. Ejecuta un agente</strong><p className="mt-2 text-sm">Explora los agentes incluidos en tu prueba.</p></Link></div></section>}
+    {section==="home" && billing?.state==="trial" && <section className="card space-y-4 p-6"><h2 className="text-xl font-bold">Comienza a trabajar con tu equipo de IA</h2><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border p-4"><strong>1. Empresa creada</strong><p className="mt-2 text-sm">Tu espacio ya está disponible.</p></div><Link href={sectionHref("business")} className="rounded-xl border p-4"><strong>2. Completa tu perfil</strong><p className="mt-2 text-sm">Agrega información para personalizar tus resultados.</p></Link><Link href={sectionHref("publications")} className="rounded-xl border p-4"><strong>3. Ejecuta un agente</strong><p className="mt-2 text-sm">Explora los agentes incluidos en tu prueba.</p></Link></div></section>}
     <nav aria-label="Organizaciones" className="flex flex-wrap gap-2">
       {organizations.map(org=><Link key={org.id} href={'/workspace?org='+org.id} aria-current={org.id===selectedId?'page':undefined}
         className="rounded-lg border px-3 py-2 text-sm">{org.name}</Link>)}
@@ -113,7 +116,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     {params.members==='joined' && <p role="status" className="rounded bg-green-50 p-3">Invitación aceptada. Ya tienes acceso a la empresa.</p>}
     {params.members==='updated' && <p role="status" className="rounded bg-green-50 p-3">Equipo actualizado.</p>}
     <PendingInvitations invitations={invitations} />
-    {billing && (section==='home'||section==='plans'||section==='agents') && <BillingAccess organizationId={selectedId} {...billing} owner={membership.role==='owner'} billingEnabled={process.env.STRIPE_BILLING_ENABLED==='true'}/>}
+    {billing && (section==='home'||section==='plans'||section==='publications') && <BillingAccess organizationId={selectedId} {...billing} owner={membership.role==='owner'} billingEnabled={process.env.STRIPE_BILLING_ENABLED==='true'}/>}
     {section==='home'&&<section className="grid gap-4 sm:grid-cols-3">
       <div className="card tropi-metric p-5"><p>Agentes incluidos</p><strong className="text-3xl">{agents.filter(a=>a.tier==='included').length}</strong></div>
       <div className="card tropi-metric p-5"><p>Agentes premium</p><strong className="text-3xl">{agents.filter(a=>a.tier==='premium').length}</strong></div>
@@ -136,7 +139,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
           <button disabled className="btn-primary w-full justify-center">Contratación próximamente</button>
         </article>;
       })}</div>}
-      <div className="card space-y-2 p-5"><h3 className="font-bold">Agentes adicionales</h3><p>Consulta los especialistas premium en el catálogo. La compra individual aún no está habilitada.</p><Link href={sectionHref('agents')} className="inline-block rounded border px-4 py-2">Explorar agentes</Link></div>
+      <section className="space-y-4"><h3 className="text-xl font-bold">Agentes adicionales · acceso mensual</h3><p>Todos los especialistas adicionales tendrán una tarifa mensual uniforme. La contratación individual está pendiente de habilitación.</p><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{lockedAgents.map(agent=><article key={agent.key} className="card space-y-3 p-5"><p className="text-xs uppercase">{agent.module}</p><h4 className="font-bold">{agent.name}</h4><p className="text-sm">{agent.description}</p><button disabled className="btn-primary">Contratar por un mes · próximamente</button></article>)}</div></section>
     </section>}
     {section==='business'&&<section id="business" className="card space-y-3 p-6">
       <h2 className="text-xl font-bold">Perfil empresarial</h2>
@@ -157,18 +160,10 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         {editable && <button className="rounded bg-brand-green px-4 py-3 text-white sm:col-span-2">Guardar cambios</button>}
       </form>
     </section>}
-    {section==='agents'&&<section id="agents" className="space-y-3">
-      <h2 className="text-xl font-bold">Catálogo de agentes</h2>
-      <p className="text-sm">Selecciona un agente con permiso vigente. La ejecución requiere un proveedor IA configurado.</p>
-      <form method="get" action="/workspace" className="card grid gap-3 p-4 md:grid-cols-4"><input type="hidden" name="section" value="agents"/><input type="hidden" name="org" value={selectedId}/><input name="q" aria-label="Buscar agentes" placeholder="Buscar por nombre o especialidad" defaultValue={params.q??''} maxLength={120} className="border p-3"/><select name="module" aria-label="Especialidad" defaultValue={params.module??''} className="border p-3"><option value="">Todas las especialidades</option>{modules.map(m=><option key={m} value={m}>{m}</option>)}</select><select name="access" aria-label="Disponibilidad" defaultValue={params.access??''} className="border p-3"><option value="">Todos los agentes</option><option value="available">Mis agentes disponibles</option></select><button className="btn-primary justify-center">Filtrar agentes</button></form><p className="text-sm">{filtered.length} de {agents.length} agentes</p>{['included','premium'].map(tier=><div key={tier} className="space-y-4"><h3 className="text-2xl font-bold">{tier==='included'?'Agentes incluidos · Gratis con tu plan':'Agentes premium · De paga'}</h3>{modules.filter(m=>filtered.some(a=>a.tier===tier&&a.module===m)).map(module=><div key={module} className="space-y-3"><h4 className="font-semibold capitalize">{module}</h4><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{filtered.filter(a=>a.tier===tier&&a.module===module).map(agent=><article key={agent.key} className="card tropi-agent space-y-2 p-5">
-        <p className="text-xs uppercase">{agent.module} · {agent.tier}</p>
-        <h3 className="font-bold">{agent.name}</h3><p className="text-sm">{agent.description}</p>
-        <p className="text-xs">{agent.external_code}</p>
-        <p className="text-sm font-semibold">{permitted.has(agent.key)?'Permiso asignado':'Sin permiso'} · {agent.status==='active'?'Activo en catálogo':'Beta'}</p>
-      {permitted.has(agent.key) && <Link className="inline-block rounded border px-3 py-2 text-sm" href={'/workspace/agents/'+agent.key+'?org='+selectedId}>Abrir agente</Link>}
-      {!permitted.has(agent.key)&&agent.tier==='premium'&&<Link className="btn-primary inline-block" href={sectionHref('agents')+'&purchase='+encodeURIComponent(agent.key)}>Comprar agente</Link>}
-      </article>)}</div></div>)}</div>)}
-    {params.purchase&&agents.some(a=>a.key===params.purchase&&a.tier==='premium')&&<div role="status" className="card p-4">Agente seleccionado: {agents.find(a=>a.key===params.purchase)?.name}. La contratación todavía no está habilitada. No se realizará ningún cobro.</div>}
+    {section==='publications'&&<section className="space-y-4">
+      <h2 className="text-2xl font-bold">Tu equipo de agentes activos</h2>
+      <p>Abre el espacio de cada especialista para crear contenido, revisar resultados y transferirlos a otro agente.</p>
+      {activeAgents.length===0?<p>No tienes agentes disponibles para ejecutar en este momento. <Link href={sectionHref('plans')}>Consultar planes</Link></p>:<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{activeAgents.map(agent=><article key={agent.key} className="card tropi-agent space-y-3 p-5"><p className="text-xs uppercase">{agent.module}</p><h3 className="font-bold">{agent.name}</h3><p className="text-sm">{agent.description}</p><Link className="btn-primary inline-block" href={'/workspace/agents/'+agent.key+'?org='+selectedId}>Abrir espacio de trabajo</Link></article>)}</div>}
     </section>}
     {(section==='home'||section==='activity')&&<section id="activity" className="grid gap-4 md:grid-cols-2">
       <article className="card p-5"><h2 className="mb-3 font-bold">Últimas ejecuciones</h2>
