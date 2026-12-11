@@ -1,5 +1,6 @@
 import 'server-only';
 import { uploadPublicationMedia } from './media-actions';
+import { PublicationSchedule } from './PublicationSchedule';
 import { PublicationCalendar } from './PublicationCalendar';
 import { createClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -58,7 +59,7 @@ export async function PublicationManagement({org,feedback,month:requestedMonth}:
  </div>}
  {row.status==='draft'&&(row.provider!=='instagram'||(row.media_path&&row.body.length<=2200))&&<form action={managePublication} className="space-y-2">
  <input type="hidden" name="org" value={org}/><input type="hidden" name="id" value={row.id}/><input type="hidden" name="operation" value="approve"/>
- <label className="block text-sm">Fecha opcional con zona horaria (ISO 8601)<input name="schedule" placeholder="2027-01-15T10:00:00-06:00" className="block w-full rounded border p-2"/></label>
+ <PublicationSchedule/>
  <button className="rounded border px-3 py-2">Aprobar / programar</button></form>}
  {row.provider==='facebook'&&row.status==='approved'&&<form action={sendApprovedPublication} className="space-y-2">
  <input type="hidden" name="org" value={org}/><input type="hidden" name="id" value={row.id}/>
