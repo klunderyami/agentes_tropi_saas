@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     else if (['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)) id = object.subscription;
     else if (['invoice.paid','invoice.payment_failed'].includes(event.type)) id = object.parent?.subscription_details?.subscription;
     else return new Response(null,{status:200});
-    if (!id) return new Response(null,{status:422});
+    if (!id) return new Response(null,{status:event.type.startsWith('invoice.')?200:422});
     const observedAt = new Date().toISOString();
     const sub = await readEmprendedorSubscription(id);
     if(!sub) return new Response(null,{status:200});
@@ -74,6 +74,16 @@ export async function POST(request: Request) {
       p_end:sub.periodEnd,p_cancel:sub.cancelAtPeriodEnd,p_observed_at:observedAt
     });
     if (error) throw new Error('RECONCILIATION_FAILED');
+    if (['invoice.paid','invoice.payment_failed'].includes(event.type) && typeof object.id==='string' && /^in_[A-Za-z0-9]+$/.test(object.id)) {
+      const notice=event.type==='invoice.paid'?'renewed':'payment_failed';
+      if ((notice==='renewed' && sub.eligible) || (notice==='payment_failed' && ['past_due','incomplete'].includes(sub.status))) {
+        const queued=await db.from('billing_notification_outbox').upsert({
+          organization_id:sub.organizationId,notice,
+          dedupe_key:'stripe:'+object.id+':'+notice
+        },{onConflict:'dedupe_key',ignoreDuplicates:true});
+        if(queued.error) throw new Error('NOTIFICATION_QUEUE_FAILED');
+      }
+    }
     return new Response(null,{status:200});
   } catch { return new Response(null,{status:503}); }
 }
