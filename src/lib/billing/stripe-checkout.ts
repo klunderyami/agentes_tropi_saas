@@ -19,8 +19,8 @@ export async function createEmprendedorCheckout(organizationId: string, attemptI
     'subscription_data[metadata][organization_id]': organizationId,
     'subscription_data[metadata][attempt_id]': attemptId,
     'automatic_tax[enabled]': 'true',
-    success_url: origin + '/workspace?section=plans&billing=processing',
-    cancel_url: origin + '/workspace?section=plans&billing=cancelled',
+    success_url: origin + '/workspace?section=plans&billing=processing&org=' + organizationId,
+    cancel_url: origin + '/workspace?section=plans&billing=cancelled&org=' + organizationId,
   });
   const session = await stripeRequest('/checkout/sessions', body, 'emprendedor-' + attemptId) as {
     id?: string; url?: string;
