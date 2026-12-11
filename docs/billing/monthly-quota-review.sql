@@ -19,6 +19,7 @@ begin
  select (p.limits->>'max_runs_per_month')::integer,s.current_period_start,s.current_period_end into monthly_cap,period_start,period_end from public.subscriptions s join public.subscription_plans p on p.key=s.plan_key where s.organization_id=p_org and s.status='active' and s.current_period_start<=now() and s.current_period_end>now() order by s.current_period_end desc limit 1;
  end if;
  if monthly_cap is null then
+ if exists(select 1 from public.subscriptions where organization_id=p_org) then raise exception 'SUBSCRIPTION_REQUIRED'; end if;
  perform public.consume_business_trial_run(p_org,p_agent);
  trial_mode:=true;
  elsif monthly_cap<=0 then raise exception 'SUBSCRIPTION_REQUIRED'; end if;
