@@ -2,11 +2,12 @@ import 'server-only';
 import { stripeRequest, verifyEmprendedorPrice } from './stripe-client';
 import { stripeBillingConfig } from './stripe-config';
 
+function configPrice(){return stripeBillingConfig().priceId;}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function readEmprendedorSubscription(id: string) {
   if (!/^sub_[A-Za-z0-9]+$/.test(id)) throw new Error('INVALID_SUBSCRIPTION');
-  const priceId = await verifyEmprendedorPrice();
+  const priceId = configPrice();
   const config = stripeBillingConfig();
   const sub = await stripeRequest('/subscriptions/' + id) as {
     id: string; livemode: boolean; status: string; customer: string;
@@ -14,6 +15,8 @@ export async function readEmprendedorSubscription(id: string) {
     metadata?: { organization_id?: string; attempt_id?: string };
     items?: { has_more?: boolean; data?: Array<{ price?: { id?: string }; quantity?: number; current_period_start?: number; current_period_end?: number }> };
   };
+  if(sub.id===id && sub.livemode===config.liveMode && !sub.metadata?.organization_id && !sub.metadata?.attempt_id && !sub.items?.data?.some(i=>i.price?.id===priceId)) return null;
+  await verifyEmprendedorPrice();
   const org = sub.metadata?.organization_id;
   const attempt = sub.metadata?.attempt_id;
   const item = sub.items?.data?.[0];
