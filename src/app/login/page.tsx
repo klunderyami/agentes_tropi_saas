@@ -14,6 +14,7 @@ export default function LoginPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setSetupRequired(params.get('setup') === 'supabase');
+    if (params.get('mode') === 'signup') setMode('signup');
     if (params.get('reset') === 'success') setMessage('Contraseña actualizada. Inicia sesión con la nueva contraseña.');
     if (params.get('error') === 'confirmation_failed') setMessage('El enlace de confirmación no es válido o ya venció. Solicita uno nuevo.');
   }, []);
