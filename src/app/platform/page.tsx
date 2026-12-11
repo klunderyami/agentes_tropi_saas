@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { BillingMetrics } from './BillingMetrics';
 import { redirect, notFound } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -96,6 +97,7 @@ export default async function PlatformPage({searchParams}:{searchParams:Promise<
       </article>)}
     </section>}
 
+    {process.env.BILLING_ACCESS_ENABLED==='true'&&(section==='home'||section==='plans')&&<BillingMetrics/>}
     {section==="companies"&&<section id="companies" className="space-y-3">
       <h2 className="text-xl font-bold">Empresas y control de acceso</h2>
       <p className="text-sm text-stone-600">Una empresa suspendida conserva sus datos, pero pierde acceso operativo hasta que vuelvas a activarla.</p>
