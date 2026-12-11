@@ -21,10 +21,10 @@ begin
  if monthly_cap is null then
  if exists(select 1 from public.subscriptions where organization_id=p_org) then raise exception 'SUBSCRIPTION_REQUIRED'; end if;
  perform public.consume_business_trial_run(p_org,p_agent);
- trial_mode:=true;
+ trial_mode:=true; daily_cap:=20;
  elsif monthly_cap<=0 then raise exception 'SUBSCRIPTION_REQUIRED'; end if;
  if not trial_mode and (select count(*) from public.agent_runs where organization_id=p_org and created_at>=period_start and created_at<period_end)>=monthly_cap then raise exception 'MONTHLY_LIMIT'; end if;
- if (select count(*) from public.agent_runs where organization_id=p_org and created_at>now()-interval '24 hours')>=daily_cap then raise exception 'DAILY_LIMIT'; end if;
+ if (select count(*) from public.agent_runs where organization_id=p_org and created_at>now()-interval '24 hours')>=coalesce(daily_cap,20) then raise exception 'DAILY_LIMIT'; end if;
  if exists(select 1 from public.agent_runs where organization_id=p_org and status='running' and started_at>now()-interval '2 minutes') then raise exception 'RUN_IN_PROGRESS'; end if;
  insert into public.organization_agents(organization_id,agent_key,enabled,created_by) values(p_org,p_agent,true,p_actor) on conflict(organization_id,agent_key) do nothing;
  select id into aid from public.organization_agents where organization_id=p_org and agent_key=p_agent and enabled;
