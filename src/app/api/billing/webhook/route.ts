@@ -1,3 +1,5 @@
+import { stripeRequest } from '@/lib/billing/stripe-client';
+import { stripeBillingConfig } from '@/lib/billing/stripe-config';
 import { createClient } from '@supabase/supabase-js';
 import { verifyStripeEvent } from '@/lib/billing/stripe-signature';
 import { readEmprendedorSubscription } from '@/lib/billing/stripe-subscription';
@@ -35,6 +37,20 @@ export async function POST(request: Request) {
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) throw new Error('DB_UNAVAILABLE');
     const db = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+    const attempt = await db.from('billing_checkout_attempts').select('stripe_session_id,status,subscription_id').eq('id',sub.attemptId).eq('organization_id',sub.organizationId).maybeSingle();
+    if (attempt.error || !attempt.data || !['open','completed'].includes(attempt.data.status)) throw new Error('CHECKOUT_NOT_BOUND');
+    const sessionId = attempt.data.stripe_session_id;
+    if (typeof sessionId !== 'string' || !/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) throw new Error('CHECKOUT_NOT_BOUND');
+    if (attempt.data.subscription_id && attempt.data.subscription_id !== sub.subscriptionId) throw new Error('CHECKOUT_NOT_BOUND');
+    const checkout = await stripeRequest('/checkout/sessions/'+sessionId) as {
+      id?:string; mode?:string; status?:string; livemode?:boolean; subscription?:string; customer?:string;
+      client_reference_id?:string; metadata?:Record<string,string>;
+    };
+    if (checkout.id!==sessionId || checkout.mode!=='subscription' || checkout.status!=='complete'
+      || checkout.livemode!==stripeBillingConfig().liveMode || checkout.subscription!==sub.subscriptionId
+      || checkout.customer!==sub.customerId || checkout.client_reference_id!==sub.organizationId
+      || checkout.metadata?.organization_id!==sub.organizationId || checkout.metadata?.attempt_id!==sub.attemptId)
+      throw new Error('CHECKOUT_BINDING_MISMATCH');
     const {error} = await db.rpc('reconcile_emprendedor_subscription',{
       p_event:event.id,p_org:sub.organizationId,p_attempt:sub.attemptId,
       p_subscription:sub.subscriptionId,p_customer:sub.customerId,
