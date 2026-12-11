@@ -19,7 +19,7 @@ begin
  perform 1 from public.organizations where id=p_org for update;
  if not found then raise exception 'ORGANIZATION_NOT_FOUND'; end if;
  select * into a from public.billing_checkout_attempts where id=p_attempt and organization_id=p_org for update;
- if not found or a.status not in ('open','completed') or a.stripe_session_id is null or (a.subscription_id is not null and a.subscription_id<>p_subscription) then raise exception 'ATTEMPT_MISMATCH'; end if;
+ if not found or (a.status not in ('open','completed') and not (a.status='expired' and a.subscription_id=p_subscription and p_status in ('canceled','incomplete_expired'))) or a.stripe_session_id is null or (a.subscription_id is not null and a.subscription_id<>p_subscription) then raise exception 'ATTEMPT_MISMATCH'; end if;
  insert into public.billing_processed_events(event_id) values(p_event) on conflict do nothing;
  if not found then return; end if;
  if a.observed_at>=p_observed_at then return; end if;
@@ -45,7 +45,7 @@ begin
  else
  delete from public.organization_agent_entitlements where organization_id=p_org and source='subscription';
  end if;
- update public.billing_checkout_attempts set status='completed',subscription_id=p_subscription,observed_at=p_observed_at where id=p_attempt;
+ update public.billing_checkout_attempts set status=case when mapped='canceled' then 'expired' else 'completed' end,subscription_id=p_subscription,observed_at=p_observed_at where id=p_attempt;
 end; $$;
 revoke execute on function public.reconcile_emprendedor_subscription(text,uuid,uuid,text,text,text,boolean,timestamptz,timestamptz,boolean,timestamptz) from public,anon,authenticated;
 grant execute on function public.reconcile_emprendedor_subscription(text,uuid,uuid,text,text,text,boolean,timestamptz,timestamptz,boolean,timestamptz) to service_role;
