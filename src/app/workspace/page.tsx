@@ -42,15 +42,15 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const invitations: PendingInvitation[] = !invitationsError && Array.isArray(invitationRows)
     ? invitationRows as PendingInvitation[] : [];
   if (!memberships?.length) return <main className="mx-auto max-w-2xl space-y-6 p-8">
-    <h1 className="text-3xl font-bold">Crea tu empresa · Agentes Tropi SaaS</h1>
-    <p>Tu cuenta todavía no tiene una organización. Los datos estarán aislados de otras empresas.</p>
+    <section className="tropi-hero space-y-4"><p className="tropi-kicker">Bienvenido · Paso 1 de 3</p><h1 className="text-3xl font-bold">Crea tu espacio empresarial</h1><p>Configura tu negocio y comienza a trabajar con tus agentes especializados.</p></section>
+    <div className="card space-y-2 p-5"><h2 className="font-bold">Tu prueba gratuita</h2><p>5 días desde la creación de tu primera empresa, 10 agentes y hasta 25 ejecuciones. No necesitas tarjeta.</p><p className="text-sm text-stone-600">Después podrás contratar Emprendedor por $299 MXN al mes. Los datos de tu negocio estarán aislados de otras empresas.</p></div>
     {errorMessage && <p role="alert" className="rounded bg-amber-50 p-3 text-amber-900">{errorMessage}</p>}
     <PendingInvitations invitations={invitations} />
     <form action={createOrganization} className="card space-y-4 p-6">
       <label className="block font-semibold">Nombre comercial
         <input name="name" minLength={2} maxLength={120} required className="mt-2 w-full rounded border p-3" />
       </label>
-      <button className="rounded bg-brand-green px-4 py-3 text-white">Crear espacio empresarial</button>
+      <button className="rounded bg-brand-green px-4 py-3 text-white">Crear empresa y comenzar</button>
     </form>
   </main>;
 
@@ -102,6 +102,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       <p className="text-sm">Empresa: {organization.status}. Motor de ejecución en beta.</p>
     </header>
     {platformAdmin === true && <Link href="/platform" className="inline-block rounded border px-4 py-2">Administración global</Link>}
+    {section==="home" && billing?.state==="trial" && <section className="card space-y-4 p-6"><h2 className="text-xl font-bold">Comienza a trabajar con tu equipo de IA</h2><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border p-4"><strong>1. Empresa creada</strong><p className="mt-2 text-sm">Tu espacio ya está disponible.</p></div><Link href={sectionHref("business")} className="rounded-xl border p-4"><strong>2. Completa tu perfil</strong><p className="mt-2 text-sm">Agrega información para personalizar tus resultados.</p></Link><Link href={sectionHref("agents")+"&access=available"} className="rounded-xl border p-4"><strong>3. Ejecuta un agente</strong><p className="mt-2 text-sm">Explora los agentes incluidos en tu prueba.</p></Link></div></section>}
     <nav aria-label="Organizaciones" className="flex flex-wrap gap-2">
       {organizations.map(org=><Link key={org.id} href={'/workspace?org='+org.id} aria-current={org.id===selectedId?'page':undefined}
         className="rounded-lg border px-3 py-2 text-sm">{org.name}</Link>)}
