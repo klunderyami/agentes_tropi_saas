@@ -14,6 +14,8 @@ export function BillingAccess({organizationId,state,remainingDays,remainingRuns,
  return <section className="rounded-2xl border p-6 space-y-4" aria-label="Estado de suscripción">
  <h2 className="text-xl font-semibold">{trial?'Tu prueba gratuita':paid?'Plan Emprendedor activo':blocked?'Activa tu suscripción':'Estado comercial no disponible'}</h2>
  {trial&&<><p>Te quedan {remainingDays} días y {remainingRuns} ejecuciones de prueba.</p><progress className="w-full" max={25} value={Math.max(0,Math.min(25,remainingRuns))}/></>}
+ {trial&&remainingDays<=2&&<p role="status" className="rounded-xl border border-amber-400 bg-amber-50 p-3 text-amber-950">{remainingDays<=1?'Tu prueba termina en menos de 24 horas.':'Tu prueba termina en los próximos dos días.'} Contrata Emprendedor para continuar sin interrupciones.</p>}
+ {trial&&remainingRuns<=5&&<p role="status" className="rounded-xl border border-amber-400 bg-amber-50 p-3 text-amber-950">Te quedan pocas ejecuciones gratuitas. Puedes contratar antes de agotarlas.</p>}
  {paid&&<p>{remainingRuns} ejecuciones disponibles en tu periodo actual.</p>}
  {blocked&&<p>El acceso a los agentes está bloqueado. Tu información e historial permanecen guardados.</p>}
  {(trial||blocked)&&<p className="text-lg font-semibold">$299 MXN al mes · IVA incluido · 10 agentes</p>}
