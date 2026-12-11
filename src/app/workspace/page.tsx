@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { BillingAccess } from './BillingAccess';
+import { workspaceBillingAccess } from '@/lib/billing/workspace-access';
 import { redirect } from 'next/navigation';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createOrganization, saveBusinessProfile } from './actions';
@@ -88,6 +90,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const filtered=agents.filter(a=>(!query || [a.name,a.description,a.external_code].join(' ').toLocaleLowerCase('es').includes(query)) && (!params.module || a.module===params.module) && (params.access!=='available' || permitted.has(a.key)));
   const section=params.section??(params.publication||params.month?'publications':params.integration?'networks':params.members||params.saved?'business':params.q||params.module||params.access?'agents':'home');
   const plans=section==='plans'?await supabase.from('subscription_plans').select('key,name,description,price_cents,currency,limits').eq('is_public',true).order('sort_order'):null;
+  const billing = process.env.BILLING_ACCESS_ENABLED === 'true' ? await workspaceBillingAccess(selectedId) : null;
   const navigation=[['home','Inicio'],['agents','Agentes IA'],['activity','Actividad'],['plans','Planes y suscripciones'],['business','Mi empresa'],['whatsapp','WhatsApp'],...(editable?[['publications','Publicaciones'],['networks','Centro de redes']]:[])];
   const sectionHref=(s:string)=>'/workspace?org='+selectedId+'&section='+s;
   return <div className="tropi-shell"><aside className="tropi-sidebar"><Link href="/" className="tropi-brand">✦ Tropi Intelligence<span>AI SUITE</span></Link><details open className="space-y-3"><summary className="cursor-pointer font-semibold">Menú empresarial</summary><nav className="tropi-nav" aria-label="Secciones">{navigation.map(([key,label])=><Link key={key} href={sectionHref(key)} aria-current={section===key?'page':undefined} className={section===key?'font-bold underline':''}>{label}</Link>)}</nav></details><Link href="/workspace" className="tropi-side-link">Espacio empresarial</Link><form action="/auth/signout" method="post"><button className="tropi-side-link">Cerrar sesión</button></form></aside><main className="min-w-0 space-y-8 p-5 md:p-8">
@@ -107,6 +110,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
     {params.members==='joined' && <p role="status" className="rounded bg-green-50 p-3">Invitación aceptada. Ya tienes acceso a la empresa.</p>}
     {params.members==='updated' && <p role="status" className="rounded bg-green-50 p-3">Equipo actualizado.</p>}
     <PendingInvitations invitations={invitations} />
+    {billing && (section==='home'||section==='plans'||section==='agents') && <BillingAccess organizationId={selectedId} {...billing} owner={membership.role==='owner'} billingEnabled={process.env.STRIPE_BILLING_ENABLED==='true'}/>}
     {section==='home'&&<section className="grid gap-4 sm:grid-cols-3">
       <div className="card tropi-metric p-5"><p>Agentes incluidos</p><strong className="text-3xl">{agents.filter(a=>a.tier==='included').length}</strong></div>
       <div className="card tropi-metric p-5"><p>Agentes premium</p><strong className="text-3xl">{agents.filter(a=>a.tier==='premium').length}</strong></div>
