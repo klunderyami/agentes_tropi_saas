@@ -48,12 +48,13 @@ export async function POST(request: Request) {
     if (!id) return new Response(null,{status:422});
     const observedAt = new Date().toISOString();
     const sub = await readEmprendedorSubscription(id);
+    if(!sub) return new Response(null,{status:200});
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) throw new Error('DB_UNAVAILABLE');
     const db = createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
     const attempt = await db.from('billing_checkout_attempts').select('stripe_session_id,status,subscription_id').eq('id',sub.attemptId).eq('organization_id',sub.organizationId).maybeSingle();
-    if (attempt.error || !attempt.data || !['open','completed'].includes(attempt.data.status)) throw new Error('CHECKOUT_NOT_BOUND');
+    if (attempt.error || !attempt.data || (!['open','completed'].includes(attempt.data.status) && !(attempt.data.status==='expired' && attempt.data.subscription_id===sub.subscriptionId && ['canceled','incomplete_expired'].includes(sub.status)))) throw new Error('CHECKOUT_NOT_BOUND');
     const sessionId = attempt.data.stripe_session_id;
     if (typeof sessionId !== 'string' || !/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) throw new Error('CHECKOUT_NOT_BOUND');
     if (attempt.data.subscription_id && attempt.data.subscription_id !== sub.subscriptionId) throw new Error('CHECKOUT_NOT_BOUND');
