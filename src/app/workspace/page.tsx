@@ -84,13 +84,15 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const permitted=new Set((entitlements.data??[])
     .filter(e=>Date.parse(e.starts_at)<=now && (!e.expires_at||Date.parse(e.expires_at)>now))
     .map(e=>e.agent_key));
+  const billing = process.env.BILLING_ACCESS_ENABLED === 'true' ? await workspaceBillingAccess(selectedId) : null;
+  if (billing && (billing.state==='blocked'||billing.state==='unavailable'||(billing.state!=='pilot'&&billing.remainingRuns===0))) permitted.clear();
   const agents=catalog.data??[];
   const query=(params.q??'').slice(0,120).toLocaleLowerCase('es');
   const modules=Array.from(new Set(agents.map(a=>a.module).filter(Boolean)));
   const filtered=agents.filter(a=>(!query || [a.name,a.description,a.external_code].join(' ').toLocaleLowerCase('es').includes(query)) && (!params.module || a.module===params.module) && (params.access!=='available' || permitted.has(a.key)));
   const section=params.section??(params.publication||params.month?'publications':params.integration?'networks':params.members||params.saved?'business':params.q||params.module||params.access?'agents':'home');
   const plans=section==='plans'?await supabase.from('subscription_plans').select('key,name,description,price_cents,currency,limits').eq('is_public',true).order('sort_order'):null;
-  const billing = process.env.BILLING_ACCESS_ENABLED === 'true' ? await workspaceBillingAccess(selectedId) : null;
+
   const navigation=[['home','Inicio'],['agents','Agentes IA'],['activity','Actividad'],['plans','Planes y suscripciones'],['business','Mi empresa'],['whatsapp','WhatsApp'],...(editable?[['publications','Publicaciones'],['networks','Centro de redes']]:[])];
   const sectionHref=(s:string)=>'/workspace?org='+selectedId+'&section='+s;
   return <div className="tropi-shell"><aside className="tropi-sidebar"><Link href="/" className="tropi-brand">✦ Tropi Intelligence<span>AI SUITE</span></Link><details open className="space-y-3"><summary className="cursor-pointer font-semibold">Menú empresarial</summary><nav className="tropi-nav" aria-label="Secciones">{navigation.map(([key,label])=><Link key={key} href={sectionHref(key)} aria-current={section===key?'page':undefined} className={section===key?'font-bold underline':''}>{label}</Link>)}</nav></details><Link href="/workspace" className="tropi-side-link">Espacio empresarial</Link><form action="/auth/signout" method="post"><button className="tropi-side-link">Cerrar sesión</button></form></aside><main className="min-w-0 space-y-8 p-5 md:p-8">
