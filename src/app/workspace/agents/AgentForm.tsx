@@ -29,6 +29,7 @@ export function AgentForm({ org, agent, initialKey, sources = [], conversations 
       <p className="text-sm">La solicitud y el contexto comercial se procesarán mediante el proveedor de IA y quedarán registrados en tu empresa.</p>
       <button disabled={pending} className="rounded bg-brand-green px-5 py-3 text-white disabled:opacity-50">{pending ? 'Procesando…' : 'Ejecutar agente'}</button>
     </form>
+    <details className="card space-y-3 p-4"><summary className="cursor-pointer font-bold">Crear contenido manualmente</summary><p className="text-sm">Redacta tu publicación sin consumir una ejecución de IA. Después podrás adjuntar imágenes, aprobar y elegir la fecha en Publicaciones.</p><PublicationTransfer org={org} body="" platform=""/></details>
     {state.error && <p role="alert" className="rounded bg-amber-50 p-3 text-amber-900">{state.error}</p>}
     {state.text && <AgentResult key={key} text={state.text} org={org}/>}
     {state.runId&&targets.length>0&&<section className="card space-y-3 p-4"><h3 className="font-bold">Continuar con otro agente</h3><p className="text-sm">Selecciona un agente autorizado. No se ejecutará automáticamente.</p>{targets.map(t=><a className="block rounded border p-3" key={t.key} href={"/workspace/agents/"+encodeURIComponent(t.key)+"?org="+encodeURIComponent(org)+"&source="+encodeURIComponent(state.runId!)}>{t.label} →</a>)}</section>}
