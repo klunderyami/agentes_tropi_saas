@@ -32,6 +32,21 @@ export async function GET(request:Request){
    const org=await db.from('organizations').select('id').eq('id',row.organization_id).eq('status','active').maybeSingle();
    const owner=await db.from('organization_members').select('user_id').eq('organization_id',row.organization_id).eq('role','owner').maybeSingle();
    if(org.error||owner.error||!org.data||!owner.data) throw new Error('RECIPIENT_UNAVAILABLE');
+   if(row.notice==='trial_expiring'||row.notice==='trial_ended'){
+    const trial=await db.from('billing_trials').select('starts_at,ends_at,used_runs').eq('organization_id',row.organization_id).maybeSingle();
+    const subs=await db.from('subscriptions').select('id').eq('organization_id',row.organization_id).limit(1);
+    if(trial.error||subs.error) throw new Error('TRIAL_CHECK_FAILED');
+    const now=Date.now();
+    const t=trial.data;
+    const ended=t&&(Date.parse(t.ends_at)<=now||t.used_runs>=25);
+    const valid=t&&Date.parse(t.starts_at)<=now&&!subs.data?.length&&(row.notice==='trial_ended'?ended:!ended&&Date.parse(t.ends_at)<=now+172800000);
+    if(!valid){await settle('failed');return;}
+   }
+   if(row.notice==='payment_failed'||row.notice==='renewed'){
+    const subs=await db.from('subscriptions').select('status').eq('organization_id',row.organization_id).eq('provider','stripe').in('status',['active','past_due','incomplete']);
+    if(subs.error) throw new Error('SUBSCRIPTION_CHECK_FAILED');
+    if(subs.data?.length!==1||(row.notice==='renewed'?subs.data[0].status!=='active':!['past_due','incomplete'].includes(subs.data[0].status))){await settle('failed');return;}
+   }
    const user=await db.auth.admin.getUserById(owner.data.user_id);
    if(user.error||!user.data.user?.email||!user.data.user.email_confirmed_at) throw new Error('RECIPIENT_UNVERIFIED');
    const id=await sendBillingNotice(user.data.user.email,row.notice,row.id);
