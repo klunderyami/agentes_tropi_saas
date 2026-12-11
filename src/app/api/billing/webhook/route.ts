@@ -25,6 +25,21 @@ export async function POST(request: Request) {
   } catch { return new Response(null,{status:400}); }
   try {
     const object = event.object as {id?: string; subscription?: string; parent?: {subscription_details?: {subscription?: string}}};
+    if(event.type==='checkout.session.expired'){
+      if(typeof object.id!=='string'||!/^cs_(test|live)_[A-Za-z0-9]+$/.test(object.id)) return new Response(null,{status:400});
+      const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if(!url||!key) throw new Error('DB_UNAVAILABLE');
+      const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+      const attempt=await db.from('billing_checkout_attempts').select('id,organization_id,status').eq('stripe_session_id',object.id).maybeSingle();
+      if(attempt.error) throw new Error('DB_UNAVAILABLE');
+      if(!attempt.data||attempt.data.status!=='open') return new Response(null,{status:200});
+      const checkout=await stripeRequest('/checkout/sessions/'+object.id) as {id?:string;status?:string;mode?:string;livemode?:boolean;subscription?:string|null;metadata?:Record<string,string>};
+      if(checkout.id!==object.id||checkout.status!=='expired'||checkout.mode!=='subscription'||checkout.livemode!==stripeBillingConfig().liveMode||checkout.subscription||checkout.metadata?.organization_id!==attempt.data.organization_id||checkout.metadata?.attempt_id!==attempt.data.id) throw new Error('EXPIRATION_MISMATCH');
+      const expired=await db.from('billing_checkout_attempts').update({status:'expired'}).eq('id',attempt.data.id).eq('status','open').is('subscription_id',null);
+      if(expired.error) throw new Error('EXPIRATION_FAILED');
+      return new Response(null,{status:200});
+    }
     let id: string | undefined;
     if (['customer.subscription.created','customer.subscription.updated','customer.subscription.deleted'].includes(event.type)) id = object.id;
     else if (['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)) id = object.subscription;
