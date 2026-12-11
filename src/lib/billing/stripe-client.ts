@@ -9,6 +9,7 @@ export async function stripeRequest(path: string, body?: URLSearchParams, idempo
     method: body ? 'POST' : 'GET',
     headers: {
       Authorization: 'Bearer ' + config.secretKey,
+      'Stripe-Version': '2025-03-31.basil',
       ...(body ? {'Content-Type': 'application/x-www-form-urlencoded', 'Idempotency-Key': idempotencyKey!} : {}),
     },
     body,
