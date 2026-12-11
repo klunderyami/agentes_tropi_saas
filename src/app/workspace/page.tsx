@@ -11,7 +11,7 @@ import { PendingInvitations, type PendingInvitation } from './PendingInvitations
 
 export const dynamic = 'force-dynamic';
 
-type Params = { section?: string; purchase?: string; q?: string; module?: string; access?: string; org?: string; saved?: string; error?: string; members?: string; integration?: string; publication?: string; month?: string };
+type Params = { billing?: string; section?: string; purchase?: string; q?: string; module?: string; access?: string; org?: string; saved?: string; error?: string; members?: string; integration?: string; publication?: string; month?: string };
 const errors: Record<string,string> = {
   organization: 'No se pudo crear la empresa. Comprueba si ya tienes una organización como propietario.',
   forbidden: 'No tienes permisos para esta acción.',
@@ -120,6 +120,8 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
       <div className="card tropi-metric p-5"><p>Permisos vigentes</p><strong className="text-3xl">{permitted.size}</strong></div>
     </section>}
     {section==='plans'&&<section className="space-y-5">
+      {params.billing==='processing' && <div role="status" className="card space-y-2 p-5"><strong>{billing?.state==='paid'?'Suscripción activa':'Verificando tu suscripción'}</strong><p>{billing?.state==='paid'?'Tu plan está disponible.':'El acceso se habilitará cuando Stripe confirme el pago. No necesitas pagar nuevamente.'}</p><Link href={sectionHref('plans')+'&billing=processing'} className="btn-primary inline-block">Actualizar estado</Link></div>}
+      {params.billing==='cancelled' && <div role="status" className="card p-5">Regresaste del proceso de contratación. Consulta el estado de tu plan antes de continuar.</div>}
       <h2 className="text-2xl font-bold">Planes y suscripciones</h2>
       <div className="card p-5"><h3 className="font-bold">Acceso actual de tu empresa</h3><p className="text-3xl font-bold">{permitted.size} agentes con permiso vigente</p><p className="text-sm">Los permisos administrativos y de prueba no equivalen a una suscripción pagada.</p></div>
       <p className="text-sm">Consulta las opciones comerciales. La contratación y los cobros todavía no están habilitados. Los límites anunciados están pendientes de aplicación automática.</p>
