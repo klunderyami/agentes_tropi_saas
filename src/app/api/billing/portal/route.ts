@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (error || !user) return new Response(null,{status:401});
     const member = await db.from('organization_members').select('role').eq('organization_id',org).eq('user_id',user.id).maybeSingle();
     if (member.error || member.data?.role !== 'owner') return new Response(null,{status:403});
-    const subscription = await db.from('subscriptions').select('provider_customer_id').eq('organization_id',org).eq('provider','stripe').in('status',['active','past_due','trialing','paused']).maybeSingle();
+    const subscription = await db.from('subscriptions').select('provider_customer_id').eq('organization_id',org).eq('provider','stripe').in('status',['active','past_due','trialing','paused','incomplete']).maybeSingle();
     if (subscription.error || !subscription.data?.provider_customer_id) return new Response(null,{status:409});
     const url = await createBillingPortal(subscription.data.provider_customer_id,randomUUID());
     return NextResponse.redirect(url,303);
